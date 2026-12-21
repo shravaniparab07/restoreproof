@@ -105,3 +105,8 @@ No backup executor or real backup is implemented in this stage. The next impleme
 Added fail-closed controlled backup execution with a server-side run manifest, plan/inventory binding, disposable Docker helpers, PostgreSQL custom dumps, Restic repositories and integrity checks, and `POST /api/backup-runs`. The demo plan and Compose file now declare/mount sample uploads and assign MinIO's `/data` volume. Existing P5 inventory behavior now excludes only conventional PostgreSQL PGDATA from file-volume coverage.
 
 Safety boundary: execution is disabled by default and requires a local Docker daemon, complete inventory, pre-existing worker images, and labelled demo resources. File-volume services must already be quiescent; RestoreProof never stops them. No real runtime backup was run in this environment because Docker/Restic tooling is unavailable.
+
+
+## P7-T1 implementation note
+
+The P7 restore endpoint validates server-owned completed manifests and artifacts before dispatch. PostgreSQL restores run in network-isolated disposable PostgreSQL containers; Restic workers have no network and write to per-attempt isolated destinations. Worker exit status alone is insufficient: PostgreSQL gets a database availability query and Restic gets repository, snapshot identity, listing, restore, and restored-file-count checks. Failed partial file targets are removed. The actual implementation and verification are recorded in docs/lifecycle/07-restore-execution.md and the Codex Evidence Pack.

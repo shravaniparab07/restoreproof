@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.backup.executor import DockerBackupBackend, POSTGRES_WORKER_IMAGE, RESTIC_WORKER_IMAGE, run_backup
+from app.backup.restore import DockerRestoreBackend, run_restore
 from app.plans.compose_inspector import ProjectContext, inspect_compose_document
 from app.plans.inventory import build_source_inventory
 from app.plans.schema import BackupPlan
@@ -92,6 +93,11 @@ volumes:
         assert result["status"] == "complete", result["errors"]
         assert {item["method"] for item in result["artifacts"]} == {"pg_dump", "restic"}
         assert all(item["integrity_verified"] and item["size_bytes"] > 0 for item in result["artifacts"])
+        restored = run_restore(result["run_id"], DockerRestoreBackend(), {project: context},
+                               tmp_path, tmp_path / "restore-runs")
+        assert restored["status"] == "verified", restored["errors"]
+        restic_result = next(item for item in restored["sources"] if item["method"] == "restic")
+        assert restic_result["evidence"]["restored_file_count"] == 1
     finally:
         if seed is not None:
             seed.remove(force=True)

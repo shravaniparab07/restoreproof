@@ -34,6 +34,7 @@ API endpoints:
 - `POST /api/demo/run` with `{"fault":"missing_uploads"}`, `{"fault":"missing_record"}`, or `{"fault":"missing_secret"}`
 - `POST /api/backup-plans/validate` with `{"yaml":"<backup plan YAML>","project_id":"restoreproof-demo"}`. `project_id` is optional and must match a server-registered context; without it, only schema validation runs. Compose resolution checks static declarations and returns a stable source inventory/coverage comparison; it never executes a backup. See [backup plan validation API](docs/api/backup-plan-validation.md).
 - `POST /api/backup-runs` with plan YAML, registered `project_id`, and the exact `expected_inventory_hash` returned by validation. Execution is disabled by default. The demo context requires `RESTOREPROOF_ENABLE_DEMO_BACKUPS=1`, `POSTGRES_PASSWORD`, and `RESTOREPROOF_RESTIC_PASSWORD`; each run writes a manifest under `evidence/backup-runs/`.
+- `POST /api/restore-runs` with `{"backup_run_id":"<completed backup run UUID>"}`. The server loads its own backup manifest, verifies its checksum and every artifact, and restores into isolated clean rooms. Successful file restores are retained under `evidence/restore-runs/`; temporary database containers and restore workers are removed.
 
 ## Run the frontend
 
@@ -54,7 +55,7 @@ pytest
 ruff check app tests
 ```
 
-Plan validation distinguishes Pydantic schema checks, read-only Compose declaration checks, source inventory coverage, and backup execution. `compose_declared` does not prove runtime availability. Backup runs require live, correctly labelled disposable resources; file volumes with running attachments are refused so the executor never stops or changes a source service. PostgreSQL raw data is never mounted into Restic. The demo plan covers MinIO `/data` and sample uploads `/app/data` as named volumes.
+Plan validation distinguishes Pydantic schema checks, read-only Compose declaration checks, source inventory coverage, and backup execution. `compose_declared` does not prove runtime availability. Backup runs require live, correctly labelled disposable resources; file volumes with running attachments are refused so the executor never stops or changes a source service. PostgreSQL raw data is never mounted into Restic. Restore runs use network-isolated disposable PostgreSQL containers and network-disabled Restic workers, never production containers. The demo plan covers MinIO `/data` and sample uploads `/app/data` as named volumes.
 
 ## Docker foundation
 

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.demo import run_demo
 from app.backup.executor import DockerBackupBackend, run_backup
+from app.backup.restore import DockerRestoreBackend, run_restore
 from app.plans.compose_inspector import resolve_plan_sources
 from app.plans.inventory import build_source_inventory, compare_source_inventory
 from app.plans.schema import parse_backup_plan_yaml
@@ -32,6 +33,12 @@ class BackupRunRequest(BaseModel):
     yaml: str
     project_id: str
     expected_inventory_hash: str
+
+
+class RestoreRunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    backup_run_id: str
 
 
 def _safe_field_path(location: tuple[Any, ...], error_type: str) -> str:
@@ -229,3 +236,9 @@ def create_backup_run(request: BackupRunRequest) -> dict[str, Any]:
     except Exception:
         raise HTTPException(500, detail={"code": "run_record_failed", "message": "Backup run could not be recorded."}) from None
     return result
+
+
+@app.post("/api/restore-runs")
+def create_restore_run(request: RestoreRunRequest) -> dict[str, Any]:
+    """Restore a server-recorded completed backup into an isolated clean room."""
+    return run_restore(request.backup_run_id, DockerRestoreBackend())
