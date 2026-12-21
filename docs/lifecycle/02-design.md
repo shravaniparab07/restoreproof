@@ -38,7 +38,7 @@ file_volumes:
     destination: files/sample-app-data
 ```
 
-All objects reject unknown fields and use strict types. The schema is frozen after construction. `credential_env` is an environment-variable name only; a secret value must never appear in plan YAML, validation errors, or evidence. The Compose runtime check must use secret presence without emitting values.
+All objects reject unknown fields and use strict types. `credential_env` is an environment-variable name only; a secret value must never appear in plan YAML, validation errors, or evidence. The Compose runtime check must use secret presence without emitting values.
 
 ## Path and source validation rules
 
