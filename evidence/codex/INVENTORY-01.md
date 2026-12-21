@@ -8,4 +8,4 @@
 - **Lint:** From `backend/`, `ruff check app tests` → `All checks passed!`.
 - **Design:** Added immutable declaration-scoped inventory models, stable source IDs, `pg_dump`/Restic mappings, coverage comparison, deterministic SHA-256 hash, and a backup executor design.
 - **Safety:** Inventory generation does not call Docker/subprocess or access host filesystem paths. Compose declaration inspection does not inspect runtime volume availability. No backup executor or real backup ran.
-- **Git:** Commit hash will be recorded after creating the P5-T1 implementation/design commit.
+- **Git:** `fe3cf492c9ddc5d6dc520a94d8d8a2c1cb253ed7` (`feat(plans): add deterministic source inventory`; trailer `Codex-Task: P5-T1`).
