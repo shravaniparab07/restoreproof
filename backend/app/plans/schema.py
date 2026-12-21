@@ -138,6 +138,13 @@ class BackupPlan(StrictModel):
     database: PostgreSQLSource
     file_volumes: list[FileVolumeSource] = Field(min_length=1, max_length=64)
 
+    @field_validator("version", mode="before")
+    @classmethod
+    def version_must_be_an_integer(cls, value: object) -> object:
+        if type(value) is not int:
+            raise ValueError("version must be an integer")
+        return value
+
     @model_validator(mode="after")
     def destinations_are_unique(self) -> "BackupPlan":
         destinations = [self.database.destination, *(source.destination for source in self.file_volumes)]

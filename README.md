@@ -32,6 +32,7 @@ uvicorn app.main:app --reload --port 8000
 API endpoints:
 - `GET /api/health`
 - `POST /api/demo/run` with `{"fault":"missing_uploads"}`, `{"fault":"missing_record"}`, or `{"fault":"missing_secret"}`
+- `POST /api/backup-plans/validate` with `{"yaml":"<backup plan YAML>"}`. This validates schema only; it does not check Compose source availability or execute a backup. See [backup plan validation API](docs/api/backup-plan-validation.md).
 
 ## Run the frontend
 
@@ -49,7 +50,10 @@ Configure a development proxy from `/api` to `http://localhost:8000` in `vite.co
 cd backend
 pip install -e ".[dev]"
 pytest
+ruff check app tests
 ```
+
+The validation endpoint currently establishes only that YAML conforms to the Pydantic schema. A valid result does not prove that PostgreSQL services, databases, or file mounts exist. Compose-aware source resolution and all backup execution remain unimplemented.
 
 ## Docker foundation
 
