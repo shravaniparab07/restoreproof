@@ -7,4 +7,4 @@
 - **Tests:** From `backend/`, `python -m pytest -q` → `52 passed in 2.34s`.
 - **Lint:** From `backend/`, `ruff check app tests` → `All checks passed!`.
 - **Safety scope:** Endpoint is schema-only and non-executing. It does not call Docker, inspect Compose, access source data or credentials, start containers, create backups, or run shell commands.
-- **Git:** Implementation commit hash will be recorded after creating the requested commit.
+- **Git:** `542ac2ada51eccfac988f131b35c86a018c92648` (`feat(plans): add non-executing validation endpoint`; trailer `Codex-Task: P3-T1`).
