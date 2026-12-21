@@ -6,7 +6,7 @@ RestoreProof is a recovery-assurance prototype for self-hosted applications. Its
 
 ## Current implementation status
 
-This repository contains a deterministic local demonstration, a FastAPI API, a sample service, and a React dashboard. A controlled backup-run path is implemented for explicitly enabled, server-registered disposable Compose projects. Restore orchestration is not implemented.
+This repository contains a deterministic local demonstration, a FastAPI API, a sample service, and a React dashboard. Controlled backup, isolated restore, and deterministic source comparison are implemented. Real Docker integration remains infrastructure-dependent.
 
 ## Architecture
 
@@ -35,6 +35,19 @@ API endpoints:
 - `POST /api/backup-plans/validate` with `{"yaml":"<backup plan YAML>","project_id":"restoreproof-demo"}`. `project_id` is optional and must match a server-registered context; without it, only schema validation runs. Compose resolution checks static declarations and returns a stable source inventory/coverage comparison; it never executes a backup. See [backup plan validation API](docs/api/backup-plan-validation.md).
 - `POST /api/backup-runs` with plan YAML, registered `project_id`, and the exact `expected_inventory_hash` returned by validation. Execution is disabled by default. The demo context requires `RESTOREPROOF_ENABLE_DEMO_BACKUPS=1`, `POSTGRES_PASSWORD`, and `RESTOREPROOF_RESTIC_PASSWORD`; each run writes a manifest under `evidence/backup-runs/`.
 - `POST /api/restore-runs` with `{"backup_run_id":"<completed backup run UUID>"}`. The server loads its own backup manifest, verifies its checksum and every artifact, and restores into isolated clean rooms. Successful file restores are retained under `evidence/restore-runs/`; temporary database containers and restore workers are removed.
+- `POST /api/verification-runs` with a restore run ID and expected database records/file SHA-256 inventories. The verifier compares only against actual retained evidence; missing PostgreSQL record evidence is `UNVERIFIED`, never a pass.
+- `POST /api/demo/recovery-verification` runs a reproducible synthetic complete restore and missing-database-record scenario. It returns a passing synthetic health check, a `VERIFIED` complete case, and a `FAILED` case with the exact missing record discrepancy. The verdicts come from deterministic Python comparisons.
+
+### Synthetic verification demo
+
+After starting the backend, check the API and run the scenario:
+
+```powershell
+Invoke-RestMethod http://localhost:8000/api/health
+Invoke-RestMethod -Method Post http://localhost:8000/api/demo/recovery-verification
+```
+
+The demo uses temporary synthetic records and receipt files; it needs no Docker daemon or production data.
 
 ## Run the frontend
 
@@ -55,7 +68,7 @@ pytest
 ruff check app tests
 ```
 
-Plan validation distinguishes Pydantic schema checks, read-only Compose declaration checks, source inventory coverage, and backup execution. `compose_declared` does not prove runtime availability. Backup runs require live, correctly labelled disposable resources; file volumes with running attachments are refused so the executor never stops or changes a source service. PostgreSQL raw data is never mounted into Restic. Restore runs use network-isolated disposable PostgreSQL containers and network-disabled Restic workers, never production containers. The demo plan covers MinIO `/data` and sample uploads `/app/data` as named volumes.
+Plan validation distinguishes Pydantic schema checks, read-only Compose declaration checks, source inventory coverage, and backup execution. `compose_declared` does not prove runtime availability. Backup runs require live, correctly labelled disposable resources; file volumes with running attachments are refused so the executor never stops or changes a source service. PostgreSQL raw data is never mounted into Restic. Restore runs use network-isolated disposable PostgreSQL containers and network-disabled Restic workers, never production containers. The deterministic verifier compares expected record IDs/payloads and file paths/SHA-256 values; LLMs do not issue verdicts. The demo plan covers MinIO `/data` and sample uploads `/app/data` as named volumes.
 
 ## Docker foundation
 

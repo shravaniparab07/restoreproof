@@ -4,14 +4,15 @@ import yaml
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.demo import run_demo
+from app.demo import run_demo, run_recovery_verification_demo
 from app.backup.executor import DockerBackupBackend, run_backup
 from app.backup.restore import DockerRestoreBackend, run_restore
 from app.plans.compose_inspector import resolve_plan_sources
 from app.plans.inventory import build_source_inventory, compare_source_inventory
 from app.plans.schema import parse_backup_plan_yaml
+from app.verifier.recovery_run import run_verification
 
 app = FastAPI(title="RestoreProof API", version="0.1.0")
 
@@ -39,6 +40,14 @@ class RestoreRunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     backup_run_id: str
+
+
+class VerificationRunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    restore_run_id: str
+    expected_database_records: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
+    expected_file_sha256: dict[str, dict[str, str]] = Field(default_factory=dict)
 
 
 def _safe_field_path(location: tuple[Any, ...], error_type: str) -> str:
@@ -242,3 +251,16 @@ def create_backup_run(request: BackupRunRequest) -> dict[str, Any]:
 def create_restore_run(request: RestoreRunRequest) -> dict[str, Any]:
     """Restore a server-recorded completed backup into an isolated clean room."""
     return run_restore(request.backup_run_id, DockerRestoreBackend())
+
+
+@app.post("/api/verification-runs")
+def create_verification_run(request: VerificationRunRequest) -> dict[str, Any]:
+    """Deterministically compare supplied ground truth with server-retained restore evidence."""
+    return run_verification(request.restore_run_id, request.expected_database_records,
+                            request.expected_file_sha256)
+
+
+@app.post("/api/demo/recovery-verification")
+def recovery_verification_demo() -> dict[str, Any]:
+    """Show a passing synthetic recovery and deterministic detection of a missing record."""
+    return run_recovery_verification_demo()
