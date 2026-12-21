@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from fastapi import FastAPI, HTTPException, Request
@@ -9,6 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.demo import run_demo, run_recovery_verification_demo
 from app.backup.executor import DockerBackupBackend, run_backup
 from app.backup.restore import DockerRestoreBackend, run_restore
+from app.agent.recovery_loop import (
+    create_persisted_proposal,
+    execute_approved_proposal,
+    run_synthetic_repair_demo,
+)
 from app.plans.compose_inspector import resolve_plan_sources
 from app.plans.inventory import build_source_inventory, compare_source_inventory
 from app.plans.schema import parse_backup_plan_yaml
@@ -46,6 +51,30 @@ class VerificationRunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     restore_run_id: str
+    expected_database_records: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
+    expected_file_sha256: dict[str, dict[str, str]] = Field(default_factory=dict)
+
+
+class RepairProposalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    verification_run_id: str
+    current_plan_yaml: str
+    project_id: str
+
+
+class RepairApproval(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["approve", "reject"]
+    approved_by: str
+
+
+class RepairRunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    proposal_id: str
+    approval: RepairApproval
     expected_database_records: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
     expected_file_sha256: dict[str, dict[str, str]] = Field(default_factory=dict)
 
@@ -264,3 +293,33 @@ def create_verification_run(request: VerificationRunRequest) -> dict[str, Any]:
 def recovery_verification_demo() -> dict[str, Any]:
     """Show a passing synthetic recovery and deterministic detection of a missing record."""
     return run_recovery_verification_demo()
+
+
+@app.post("/api/repair-proposals")
+def create_repair_proposal(request: RepairProposalRequest) -> dict[str, Any]:
+    """Diagnose saved deterministic evidence and propose a schema-validated plan change."""
+    try:
+        return create_persisted_proposal(request.verification_run_id, request.current_plan_yaml,
+                                         project_id=request.project_id)
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        raise HTTPException(409, detail={"code": "repair_proposal_unavailable",
+                                         "message": "Verification evidence or proposed plan is not actionable."}) from None
+
+
+@app.post("/api/repair-runs")
+def create_repair_run(request: RepairRunRequest) -> dict[str, Any]:
+    """Apply a validated repair only after an explicit approval decision."""
+    try:
+        return execute_approved_proposal(
+            request.proposal_id, request.approval.decision, request.approval.approved_by,
+            request.expected_database_records, request.expected_file_sha256,
+        )
+    except (OSError, ValueError, TypeError, yaml.YAMLError):
+        raise HTTPException(409, detail={"code": "repair_not_applied",
+                                         "message": "Repair proposal is invalid, already used, or unavailable."}) from None
+
+
+@app.post("/api/demo/recovery-loop")
+def recovery_loop_demo() -> dict[str, Any]:
+    """Run a synthetic diagnose, propose, explicitly approve and deterministically re-verify loop."""
+    return run_synthetic_repair_demo()

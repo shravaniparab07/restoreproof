@@ -37,6 +37,8 @@ API endpoints:
 - `POST /api/restore-runs` with `{"backup_run_id":"<completed backup run UUID>"}`. The server loads its own backup manifest, verifies its checksum and every artifact, and restores into isolated clean rooms. Successful file restores are retained under `evidence/restore-runs/`; temporary database containers and restore workers are removed.
 - `POST /api/verification-runs` with a restore run ID and expected database records/file SHA-256 inventories. The verifier compares only against actual retained evidence; missing PostgreSQL record evidence is `UNVERIFIED`, never a pass.
 - `POST /api/demo/recovery-verification` runs a reproducible synthetic complete restore and missing-database-record scenario. It returns a passing synthetic health check, a `VERIFIED` complete case, and a `FAILED` case with the exact missing record discrepancy. The verdicts come from deterministic Python comparisons.
+- `POST /api/repair-proposals` diagnoses a saved failed/unverified report and stores a schema-validated proposal. `POST /api/repair-runs` requires an explicit `{ "decision": "approve", "approved_by": "..." }` or rejection; only approved, revalidated proposals can start backup → restore → verification. Unsupported causes and unavailable credentials are escalated without guessing secrets.
+- `POST /api/demo/recovery-loop` demonstrates a missing record, evidence-backed diagnosis, `logical_dump` repair proposal, explicit synthetic operator approval, and a passing deterministic re-verification. It is labelled synthetic and does not claim that real infrastructure ran.
 
 ### Synthetic verification demo
 
@@ -45,9 +47,10 @@ After starting the backend, check the API and run the scenario:
 ```powershell
 Invoke-RestMethod http://localhost:8000/api/health
 Invoke-RestMethod -Method Post http://localhost:8000/api/demo/recovery-verification
+Invoke-RestMethod -Method Post http://localhost:8000/api/demo/recovery-loop
 ```
 
-The demo uses temporary synthetic records and receipt files; it needs no Docker daemon or production data.
+The demos use temporary synthetic records and receipt files; they need no Docker daemon or production data. The repair loop’s approval is explicitly represented in its response. Real repair-run API requests require a separate approval request and only re-run Docker backup/restore when infrastructure, credentials and enabled project context permit.
 
 ## Run the frontend
 
