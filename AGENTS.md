@@ -3,6 +3,8 @@
 ## Product invariant
 The LLM may diagnose failures and propose plan changes. Only the deterministic verifier may issue a PASS/FAIL verdict.
 
+Current implementation note: the repair policy is deterministic and requires explicit approval. No LLM integration, deployment automation, or operational monitoring is implemented. Docker backup/restore behavior has not been runtime-proven in this workspace.
+
 ## Safety
 - Never modify a production stack or its volumes.
 - Restore only into disposable, isolated environments.
