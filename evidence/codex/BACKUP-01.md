@@ -32,4 +32,4 @@ Execution is disabled by default. The demo registry requires explicit opt-in and
 
 ## Files
 
-See the P6-T1 Git changeset and `DEVLOG.md` for the committed file list and verification. Commit hash is reported in the task completion message.
+See the P6-T1 Git changeset and `DEVLOG.md` for the committed file list and verification. Implementation commit: `1444dba676ae666395655a0657b5fbcdcf097d6e` (`Codex-Task: P6-T1`).
