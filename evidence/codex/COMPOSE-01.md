@@ -8,4 +8,4 @@
 - **Lint:** From `backend/`, `ruff check app tests` → `All checks passed!`.
 - **Safety scope:** Only the registered Compose YAML is read. No Docker or shell command is executed; no environment interpolation, volume reads, container starts, or backups occur. Bind source paths are never opened or returned.
 - **Resolution meaning:** `declared` means static Compose declarations match the plan. It does not prove runtime Docker volume availability or contents. Backup execution remains `not_started`.
-- **Git:** Commit hash will be recorded after creating the implementation commit.
+- **Git:** `791748c085b29f7405169f9d026759f388facaf6` (`feat(plans): resolve sources from registered Compose projects`; trailer `Codex-Task: P4-T1`).
