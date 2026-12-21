@@ -37,3 +37,6 @@ The diagnosis policy is deterministic and intentionally narrow. It only proposes
 ## Changed files
 
 `backend/app/agent/recovery_loop.py`, `backend/app/main.py`, `backend/tests/test_recovery_loop.py`, `README.md`, `DEVLOG.md`, and this evidence record.
+
+
+Implementation commit: 2edad571efa5934f86821f7444abb805f00191bb (Codex-Task: P9-T1).

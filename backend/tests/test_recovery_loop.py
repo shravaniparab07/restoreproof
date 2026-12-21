@@ -110,4 +110,3 @@ def test_persisted_proposal_requires_approval_and_rejection_does_not_apply(tmp_p
     assert outcome["steps"] == []
     assert outcome["recovery_status"] == "UNVERIFIED"
     assert (root / outcome["evidence_path"]).is_file()
-
