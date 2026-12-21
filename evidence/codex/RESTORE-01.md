@@ -37,3 +37,6 @@ The P6 manifest checksum is an unkeyed integrity digest, not an authenticated si
 ## Changed files
 
 `backend/app/backup/restore.py`, `backend/app/main.py`, `backend/tests/test_backup_restore.py`, `backend/tests/test_backup_integration.py`, `README.md`, `docs/api/backup-plan-validation.md`, `docs/lifecycle/06-backup-execution-design.md`, `docs/lifecycle/07-restore-execution.md`, `DEVLOG.md`, and this evidence record.
+
+
+Implementation commit: b3862dd88475059b2cb95d9fcccc86a74f7dc55 (Codex-Task: P7-T1).
