@@ -101,6 +101,7 @@ def test_verification_api_detects_missing_record_from_restore_evidence(tmp_path)
     assert database["status"] == "FAILED"
     assert database["discrepancies"] == [{"type": "missing_record", "record_id": "order-2"}]
     assert result["status"] == "FAILED"
+    assert "missing_record" in result["reasons"]
 
 
 def test_incomplete_restore_evidence_is_unverified(tmp_path):
