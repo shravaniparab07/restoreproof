@@ -18,7 +18,7 @@ From `backend`:
 python -m pytest -q
 .....s.................................................................. [ 83%]
 ..............                                                           [100%]
-85 passed, 1 skipped in 1.99s
+87 passed, 1 skipped in 2.11s
 
 ruff check app tests
 All checks passed!

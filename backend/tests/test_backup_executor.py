@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.backup.executor import ExecutionFailure, execution_gate, run_backup
+from app.backup.executor import DockerBackupBackend, ExecutionFailure, execution_gate, run_backup
 from app.plans.compose_inspector import ProjectContext, inspect_compose_document
 from app.plans.inventory import build_source_inventory
 from app.plans.schema import BackupPlan
@@ -108,3 +108,35 @@ def test_incomplete_coverage_refuses_backend_before_any_artifact(tmp_path, monke
     assert result["status"] == "failed"
     assert result["errors"][0]["code"] == "incomplete_coverage"
     assert result["artifacts"] == []
+
+
+def test_missing_runtime_volume_is_a_structured_failure():
+    class MissingVolumes:
+        class volumes:
+            @staticmethod
+            def list(filters):
+                return []
+
+    with pytest.raises(ExecutionFailure) as caught:
+        DockerBackupBackend._owned_volume(
+            MissingVolumes(),
+            ProjectContext(Path("."), Path("compose.yaml"), "fixture", True),
+            next(source for source in inventory().sources if source.source_kind == "named_volume_mount"),
+        )
+    assert caught.value.code == "runtime_volume_missing"
+
+
+def test_tool_integrity_failure_cannot_become_success(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEST_DB_PASSWORD", "secret")
+
+    class Corrupted:
+        def execute_source(self, *args, **kwargs):
+            raise ExecutionFailure("pg_dump_integrity_failed", "Integrity verification failed.")
+
+    source_inventory = inventory()
+    context = ProjectContext(Path("."), Path("compose.yaml"), "fixture", True)
+    result = run_backup(PLAN, "fixture", source_inventory, source_inventory.inventory_hash,
+                        Corrupted(), {"fixture": context}, tmp_path)
+    assert result["status"] == "failed"
+    assert result["artifacts"][0]["error_code"] == "pg_dump_integrity_failed"
+    assert not result["artifacts"][0]["integrity_verified"]
