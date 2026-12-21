@@ -4,6 +4,6 @@
 |---|---|---|---|---|
 | BOOTSTRAP-01 | OpenAI assistant (initial scaffold) | Created initial repository structure and deterministic local demo | Python unit tests (see README) | Implemented; not a Codex-authored commit |
 | UNDERSTAND-01 | Codex | Inspected repository guidance, implementation, tests, Compose scaffold, and UI; documented lifecycle assessment in `docs/lifecycle/01-understand.md`; recorded evidence at `evidence/codex/UNDERSTAND-01.md` | No tests run (assessment only); source and existing tests inspected. Commit hash unavailable because the project directory has no `.git` metadata. | Complete |
-| DESIGN-01 | Codex | Designed strict backup-plan schema and validation boundary; documented format, path/source rules, API contract, test specs, and review; updated `plans/default.yaml`; recorded evidence at `evidence/codex/DESIGN-01.md` | No tests run; test specifications documented. Local initial commit to be recorded after creation. | Complete |
+| DESIGN-01 | Codex | Designed strict backup-plan schema and validation boundary; documented format, path/source rules, API contract, test specs, and review; updated `plans/default.yaml`; recorded evidence at `evidence/codex/DESIGN-01.md` | No tests run; test specifications documented. Initial local commit: `a26d56596831adf5d68b6e15656a1bf95a01fe2f`. | Complete |
 
 Codex contribution history must be added only after real Codex sessions perform work.
