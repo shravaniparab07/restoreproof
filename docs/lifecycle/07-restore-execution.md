@@ -1,6 +1,6 @@
 # RestoreProof lifecycle 07: Isolated clean-room restore execution
 
-**Task:** P7-T1 — Isolated Clean-Room Restore Execution
+**Task:** P7-T1 â€” Isolated Clean-Room Restore Execution
 
 ## Implemented behavior
 

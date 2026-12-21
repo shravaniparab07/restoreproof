@@ -22,3 +22,4 @@ Current implementation note: the repair policy is deterministic and requires exp
 
 ## Codex tasks
 For Codex-assisted work, record task ID, actual files changed, tests run, and commit hash in `DEVLOG.md`. Never attribute work to Codex unless it was actually performed by Codex.
+Record a model identifier only when session metadata provides it; do not infer or backfill model usage from commit authorship.

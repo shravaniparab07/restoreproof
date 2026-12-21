@@ -47,3 +47,7 @@ The checkout has no Git remote. GitHub search results included unrelated reposit
 
 
 Final guide commit: 7137f7b02809a71866dd097fee257f685671a5ca (Codex-Task: FINAL-AUDIT).
+
+## Publication follow-up
+
+After the original audit, `origin` was configured as `https://github.com/shravaniparab07/restoreproof.git`. Local `master` and `origin/master` both point to `93143a459ee0bc9d54055123e8b37355c7abf6b5a`. GitHub repository metadata reported visibility `public`; fetching that exact commit through the GitHub connector succeeded. This confirms repository publication, not challenge submission acceptance. The initial no-remote observation was accurate at the time and was later superseded.

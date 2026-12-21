@@ -1,4 +1,4 @@
-# RestoreProof — Final Challenge Submission Guide
+# RestoreProof â€” Final Challenge Submission Guide
 
 ## Problem and solution
 
@@ -68,9 +68,9 @@ The skip is Docker-dependent integration coverage; no real Docker recovery was e
 | --- | --- | --- |
 | Understand | Completed as a repository assessment | `docs/lifecycle/01-understand.md`; `evidence/codex/UNDERSTAND-01.md` |
 | Design | Completed for typed plans and execution design | `docs/lifecycle/02-design.md`, `docs/lifecycle/06-backup-execution-design.md`; `evidence/codex/DESIGN-01.md`, `INVENTORY-01.md` |
-| Implement | Strong implementation evidence for validation, inventory, guarded backup/restore, verifier and approval-gated deterministic repair | `docs/lifecycle/03-implement.md` through `07-restore-execution.md`; implementation evidence below |
-| Test | Unit/API suite passes; Docker integration is skipped because SDK/daemon are unavailable | Current final pytest/Ruff run; `evidence/codex/IMPLEMENT-01.md`, `COMPOSE-01.md`, `INVENTORY-01.md`, `BACKUP-01.md`, `RESTORE-01.md`, `VERIFY-01.md`, `REPAIR-01.md` |
-| Evaluate | Partially covered by documented safety review, limitations and synthetic discrepancy tests; no independent security review, performance benchmark, or real recovery evaluation | `docs/lifecycle/01-understand.md`, `06-backup-execution-design.md`, `07-restore-execution.md`; P6–P9 evidence |
+| Implement | Strong implementation evidence for validation, inventory, guarded backup/restore, verifier and approval-gated deterministic repair | `docs/lifecycle/03-implement.md` through `docs/lifecycle/07-restore-execution.md`; implementation evidence below |
+| Test | Unit/API suite passes; Docker integration is skipped because SDK/daemon are unavailable | Current final pytest/Ruff run; `evidence/codex/IMPLEMENT-01.md`, `evidence/codex/COMPOSE-01.md`, `evidence/codex/INVENTORY-01.md`, `evidence/codex/BACKUP-01.md`, `evidence/codex/RESTORE-01.md`, `evidence/codex/VERIFY-01.md`, `evidence/codex/REPAIR-01.md` |
+| Evaluate | Partially covered by documented safety review, limitations and synthetic discrepancy tests; no independent security review, performance benchmark, or real recovery evaluation | `docs/lifecycle/01-understand.md`, `06-backup-execution-design.md`, `07-restore-execution.md`; P6â€“P9 evidence |
 | Deploy | Not implemented or performed; no deployment target/configuration or release evidence | No deployment evidence exists |
 | Monitor | Not implemented; `/api/health` is a simple health response, not telemetry, alerting, or ongoing monitoring | No monitoring evidence exists |
 | Automate | Partially covered by deterministic, explicit-approval repair flow and synthetic demo; real infrastructure chain is unverified | `evidence/codex/REPAIR-01.md`; P9 tests and demo |
@@ -96,4 +96,4 @@ The skip is Docker-dependent integration coverage; no real Docker recovery was e
 
 ## Publication status
 
-`git remote -v` returned no configured remotes. No public repository can be associated with this local checkout from Git metadata, so publication is **not confirmed**. Public GitHub search returns multiple unrelated repositories named RestoreProof; none can be attributed to this checkout. This guide and local evidence do not constitute proof of challenge submission or publication.
+The local `origin` is `https://github.com/shravaniparab07/restoreproof.git`, and `master` tracks `origin/master` at `93143a459ee0bc9d54055123e8b37355c7abf6b5a`. GitHub repository metadata reports the repository as public, and the same commit was fetched through the GitHub connector. Repository publication is confirmed. Challenge submission or acceptance is not confirmed by publication alone.

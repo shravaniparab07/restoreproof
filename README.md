@@ -8,7 +8,7 @@ RestoreProof is a recovery-assurance prototype for self-hosted applications. Its
 
 This repository contains a deterministic local demonstration, a FastAPI API, a sample service, and a React dashboard. Controlled backup, isolated restore, and deterministic source comparison are implemented. Real Docker integration remains infrastructure-dependent.
 
-The lifecycle audit, stage evidence index, submission setup and demo, limitations, and publication status are summarized in the [final challenge submission guide](docs/submission/final-guide.md). The repository has no configured Git remote; publication is not confirmed.
+The lifecycle audit, stage evidence index, setup and demo, limitations, and publication status are summarized in the [final challenge submission guide](docs/submission/final-guide.md) and [Codex Evidence Pack index](evidence/codex/README.md). The public repository is `shravaniparab07/restoreproof`; model identifiers were not recorded in the task evidence.
 
 ## Architecture
 
