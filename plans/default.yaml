@@ -1,0 +1,11 @@
+version: 1
+database:
+  service: postgres
+  database: restoreproof
+  method: logical_dump
+  credential_env: POSTGRES_PASSWORD
+  destination: database/restoreproof.dump
+file_volumes:
+  - service: sample-app
+    mount_path: /app/data
+    destination: files/sample-app-data
