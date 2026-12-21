@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.demo import run_demo
+from app.plans.compose_inspector import resolve_plan_sources
 from app.plans.schema import parse_backup_plan_yaml
 
 app = FastAPI(title="RestoreProof API", version="0.1.0")
@@ -20,12 +21,13 @@ class BackupPlanValidationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     yaml: str
+    project_id: str | None = None
 
 
 def _safe_field_path(location: tuple[Any, ...], error_type: str) -> str:
     known_fields = {
         "version", "database", "service", "method", "credential_env", "destination",
-        "file_volumes", "mount_path", "yaml",
+        "file_volumes", "mount_path", "yaml", "project_id",
     }
     parts: list[str] = []
     for index, item in enumerate(location):
@@ -97,7 +99,7 @@ def demo(request: DemoRequest) -> dict:
 
 @app.post("/api/backup-plans/validate")
 def validate_backup_plan(request: BackupPlanValidationRequest) -> dict[str, Any]:
-    """Validate YAML structure only; this endpoint never resolves or executes sources."""
+    """Validate structure and optionally resolve sources from a registered Compose project."""
     try:
         plan = parse_backup_plan_yaml(request.yaml)
     except ValidationError as error:
@@ -114,19 +116,50 @@ def validate_backup_plan(request: BackupPlanValidationRequest) -> dict[str, Any]
             code, safe_message = "invalid_document", "YAML document could not be validated."
         errors = [{"path": "$", "code": code, "message": safe_message}]
     else:
+        if request.project_id is None:
+            return {
+                "valid": True,
+                "validation_scope": "schema_only",
+                "schema_validation": "valid",
+                "source_resolution": "not_performed",
+                "compose_source_resolution": {
+                    "status": "not_requested",
+                    "inventory": None,
+                    "findings": [],
+                },
+                "backup_execution": "not_started",
+                "execution_started": False,
+                "plan": plan.model_dump(mode="json"),
+                "errors": [],
+            }
+        resolution = resolve_plan_sources(plan, request.project_id)
+        source_findings = [
+            {"path": finding.path, "code": finding.code, "message": finding.message}
+            for finding in resolution.findings
+        ]
         return {
-            "valid": True,
-            "validation_scope": "schema_only",
-            "source_resolution": "not_performed",
+            "valid": resolution.status == "declared",
+            "validation_scope": "schema_and_compose",
+            "schema_validation": "valid",
+            "source_resolution": "compose_declared" if resolution.status == "declared" else "failed",
+            "compose_source_resolution": resolution.as_dict(),
+            "backup_execution": "not_started",
             "execution_started": False,
             "plan": plan.model_dump(mode="json"),
-            "errors": [],
+            "errors": source_findings,
         }
 
     return {
         "valid": False,
         "validation_scope": "schema_only",
+        "schema_validation": "invalid",
         "source_resolution": "not_performed",
+        "compose_source_resolution": {
+            "status": "skipped_schema_invalid",
+            "inventory": None,
+            "findings": [],
+        },
+        "backup_execution": "not_started",
         "execution_started": False,
         "plan": None,
         "errors": errors,

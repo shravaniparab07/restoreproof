@@ -4,7 +4,6 @@ from __future__ import annotations
 import re
 from typing import Annotated, Literal
 
-import yaml
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -15,41 +14,13 @@ from pydantic import (
     model_validator,
 )
 
+from app.plans.yaml_utils import safe_load_unique_yaml
+
 
 SERVICE_NAME = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$")
 DATABASE_NAME = re.compile(r"^[a-zA-Z0-9_][a-zA-Z0-9_$-]{0,62}$")
 ENV_NAME = re.compile(r"^[A-Z_][A-Z0-9_]{0,127}$")
 RelativePath = Annotated[str, StringConstraints(min_length=1, max_length=240)]
-
-
-class _UniqueKeySafeLoader(yaml.SafeLoader):
-    """Safe YAML loader that refuses ambiguous duplicate mapping keys."""
-
-
-def _construct_unique_mapping(loader: _UniqueKeySafeLoader, node: yaml.MappingNode) -> dict:
-    loader.flatten_mapping(node)
-    result = {}
-    for key_node, value_node in node.value:
-        key = loader.construct_object(key_node, deep=True)
-        try:
-            duplicate = key in result
-        except TypeError as exc:
-            raise yaml.constructor.ConstructorError(
-                "while constructing a mapping", node.start_mark,
-                "found an unhashable mapping key", key_node.start_mark,
-            ) from exc
-        if duplicate:
-            raise yaml.constructor.ConstructorError(
-                "while constructing a mapping", node.start_mark,
-                f"duplicate mapping key {key!r}", key_node.start_mark,
-            )
-        result[key] = loader.construct_object(value_node, deep=True)
-    return result
-
-
-_UniqueKeySafeLoader.add_constructor(
-    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_unique_mapping
-)
 
 
 def _validate_relative_posix_path(value: str) -> str:
@@ -159,7 +130,7 @@ def parse_backup_plan_yaml(document: str) -> BackupPlan:
         raise TypeError("backup plan document must be text")
     if len(document.encode("utf-8")) > 64 * 1024:
         raise ValueError("backup plan YAML exceeds the 65536-byte limit")
-    raw = yaml.load(document, Loader=_UniqueKeySafeLoader)
+    raw = safe_load_unique_yaml(document)
     if not isinstance(raw, dict):
         raise ValueError("backup plan YAML must contain a mapping")
     return BackupPlan.model_validate(raw)

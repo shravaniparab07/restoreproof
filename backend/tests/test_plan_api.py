@@ -1,6 +1,9 @@
+import json
+
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.plans.compose_inspector import PROJECT_REGISTRY, ProjectContext
 
 
 client = TestClient(app)
@@ -30,7 +33,14 @@ def test_validate_endpoint_returns_structural_success_without_claiming_sources_e
     assert response.json() == {
         "valid": True,
         "validation_scope": "schema_only",
+        "schema_validation": "valid",
         "source_resolution": "not_performed",
+        "compose_source_resolution": {
+            "status": "not_requested",
+            "inventory": None,
+            "findings": [],
+        },
+        "backup_execution": "not_started",
         "execution_started": False,
         "plan": {
             "version": 1,
@@ -105,3 +115,117 @@ def test_request_shape_errors_are_sanitized():
     assert response.status_code == 422
     assert "PRIVATE_VALUE" not in response.text
     assert all("input" not in error for error in response.json()["detail"])
+
+
+def test_compose_resolution_is_only_run_for_registered_project_id(tmp_path, monkeypatch):
+    compose_file = tmp_path / "compose.yaml"
+    compose_file.write_text(
+        """services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: restoreproof
+      POSTGRES_PASSWORD: API_PRIVATE_VALUE
+  app:
+    volumes:
+      - app-state:/app/data
+volumes:
+  app-state: {}
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(PROJECT_REGISTRY, "test-project", ProjectContext(tmp_path, compose_file))
+
+    response = client.post(
+        "/api/backup-plans/validate",
+        json={
+            "yaml": VALID_YAML.replace("service-name-that-does-not-exist", "postgres").replace("missing-app", "app"),
+            "project_id": "test-project",
+        },
+    )
+    body = response.json()
+
+    assert body["valid"] is True, json.dumps(body, indent=2)
+    assert body["schema_validation"] == "valid"
+    assert body["compose_source_resolution"]["status"] == "declared"
+    assert body["compose_source_resolution"]["inventory"]["declared_services"] == ["app", "postgres"]
+    assert body["backup_execution"] == "not_started"
+    assert body["execution_started"] is False
+    assert "API_PRIVATE_VALUE" not in response.text
+
+
+def test_schema_valid_plan_can_fail_compose_resolution(tmp_path, monkeypatch):
+    compose_file = tmp_path / "compose.yaml"
+    compose_file.write_text(
+        """services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: restoreproof
+  app: {}
+volumes: {}
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(PROJECT_REGISTRY, "test-project", ProjectContext(tmp_path, compose_file))
+
+    body = client.post(
+        "/api/backup-plans/validate",
+        json={
+            "yaml": VALID_YAML.replace("service-name-that-does-not-exist", "postgres").replace("missing-app", "app"),
+            "project_id": "test-project",
+        },
+    ).json()
+
+    assert body["schema_validation"] == "valid"
+    assert body["source_resolution"] == "failed"
+    assert body["valid"] is False
+    assert any(error["code"] == "mount_missing" for error in body["errors"])
+
+
+def test_unknown_project_returns_safe_finding_without_echoing_project_id():
+    response = client.post(
+        "/api/backup-plans/validate",
+        json={"yaml": VALID_YAML, "project_id": "sensitive-project-token"},
+    )
+    body = response.json()
+
+    assert body["schema_validation"] == "valid"
+    assert body["source_resolution"] == "failed"
+    assert body["errors"][0]["code"] == "project_not_registered"
+    assert "sensitive-project-token" not in response.text
+
+
+def test_request_cannot_supply_a_compose_path():
+    response = client.post(
+        "/api/backup-plans/validate",
+        json={"yaml": VALID_YAML, "project_id": "restoreproof-demo", "compose_path": "C:\\private\\prod.yaml"},
+    )
+
+    assert response.status_code == 422
+    assert "C:\\private" not in response.text
+
+
+def test_schema_error_skips_compose_resolution():
+    body = client.post(
+        "/api/backup-plans/validate",
+        json={"yaml": "version: 2", "project_id": "restoreproof-demo"},
+    ).json()
+
+    assert body["schema_validation"] == "invalid"
+    assert body["compose_source_resolution"]["status"] == "skipped_schema_invalid"
+    assert body["backup_execution"] == "not_started"
+
+
+def test_registered_demo_compose_reports_its_missing_sample_upload_mount():
+    plan = VALID_YAML.replace("service-name-that-does-not-exist", "postgres").replace(
+        "missing-app", "sample-app"
+    )
+    body = client.post(
+        "/api/backup-plans/validate",
+        json={"yaml": plan, "project_id": "restoreproof-demo"},
+    ).json()
+
+    assert body["schema_validation"] == "valid"
+    assert body["source_resolution"] == "failed"
+    assert any(error["code"] == "mount_missing" for error in body["errors"])
