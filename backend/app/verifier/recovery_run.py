@@ -103,4 +103,3 @@ def run_verification(restore_run_id: str,
     temp.write_text(json.dumps(report, sort_keys=True, indent=2), encoding="utf-8")
     temp.replace(final)
     return report
-

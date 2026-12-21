@@ -19,7 +19,7 @@ python -m pytest -q -rs
 ......................................                                   [100%]
 =========================== short test summary info ============================
 SKIPPED [1] tests\\test_backup_integration.py:29: Docker integration skipped: Docker SDK is unavailable
-109 passed, 1 skipped in 2.88s
+109 passed, 1 skipped in 3.05s
 
 ruff check app tests
 All checks passed!
@@ -37,3 +37,6 @@ P7 PostgreSQL restore evidence proves command success and database readiness onl
 ## Files changed
 
 `backend/app/verifier/recovery.py`, `backend/app/verifier/recovery_run.py`, `backend/app/demo.py`, `backend/app/main.py`, `backend/tests/test_recovery_verifier.py`, `README.md`, `docs/api/backup-plan-validation.md`, `DEVLOG.md`, and this evidence record.
+
+
+Implementation commit: 1d4e18366d25ff85d067ff946033de1a9e25020c (Codex-Task: P8-T1).

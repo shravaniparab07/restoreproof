@@ -108,7 +108,9 @@ def verification_report(restore_run_id: str, sources: list[dict[str, Any]]) -> d
     status = ("UNVERIFIED" if not sources else
               "FAILED" if "FAILED" in statuses else
               "UNVERIFIED" if "UNVERIFIED" in statuses else "VERIFIED")
+    reasons = {reason for source in sources for reason in source.get("reasons", [])}
+    reasons.update(discrepancy["type"] for source in sources
+                   for discrepancy in source.get("discrepancies", []) if "type" in discrepancy)
     return {"verification_version": 1, "restore_run_id": restore_run_id,
             "status": status, "source_count": len(sources), "sources": sources,
-            "reasons": sorted({reason for source in sources for reason in source.get("reasons", [])})}
-
+            "reasons": sorted(reasons)}
