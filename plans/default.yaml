@@ -9,3 +9,6 @@ file_volumes:
   - service: sample-app
     mount_path: /app/data
     destination: files/sample-app-data
+  - service: minio
+    mount_path: /data
+    destination: files/minio-data

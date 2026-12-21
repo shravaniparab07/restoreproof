@@ -30,6 +30,7 @@ class InventorySource(ImmutableModel):
     source_kind: SourceKind
     service: str
     database: str | None = None
+    database_user: str | None = None
     mount_path: str | None = None
     volume_name: str | None = None
     backup_method: BackupMethod | None = None
@@ -72,6 +73,7 @@ class _SourceCandidate:
         database: str | None = None,
         mount_path: str | None = None,
         volume_name: str | None = None,
+        database_user: str | None = None,
         backup_method: BackupMethod | None = None,
         disposition: Literal["covered", "uncovered", "unsupported", "ambiguous"] = "uncovered",
         reason_code: str | None = None,
@@ -79,6 +81,7 @@ class _SourceCandidate:
         self.source_kind = source_kind
         self.service = service
         self.database = database
+        self.database_user = database_user
         self.mount_path = mount_path
         self.volume_name = volume_name
         self.backup_method = backup_method
@@ -148,6 +151,7 @@ def _canonical_source(candidate: _SourceCandidate, project_id: str) -> Inventory
         source_kind=candidate.source_kind,
         service=candidate.service,
         database=candidate.database,
+        database_user=candidate.database_user,
         mount_path=candidate.mount_path,
         volume_name=candidate.volume_name,
         backup_method=candidate.backup_method,
@@ -183,14 +187,15 @@ def build_source_inventory(
                     "postgres_database", service_name, backup_method=None,
                     disposition="unsupported", reason_code="database_name_unverifiable",
                 ))
-            elif service.database_name is None:
+            elif service.database_name is None or service.database_user_unresolved or service.database_user is None:
                 candidates.append(_SourceCandidate(
                     "postgres_database", service_name, backup_method=None,
-                    disposition="unsupported", reason_code="database_not_declared",
+                    disposition="unsupported", reason_code="database_connection_settings_unverifiable",
                 ))
             else:
                 candidates.append(_SourceCandidate(
                     "postgres_database", service_name, database=service.database_name,
+                    database_user=service.database_user,
                     backup_method=BACKUP_METHOD_BY_SOURCE_KIND["postgres_database"],
                 ))
 
@@ -199,6 +204,10 @@ def build_source_inventory(
             if mount.source_type != "tmpfs":
                 grouped[mount.target].append(mount)
         for target, mounts in sorted(grouped.items()):
+            if is_postgres_image(service.image) and target == "/var/lib/postgresql/data":
+                # PGDATA is internal database storage; the logical database source is inventoried above.
+                # It is never exposed as a Restic file-volume source.
+                continue
             if len(mounts) > 1:
                 candidates.append(_SourceCandidate(
                     "named_volume_mount", service_name, mount_path=target,

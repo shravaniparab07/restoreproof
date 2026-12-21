@@ -99,3 +99,9 @@ Only the deterministic verifier may issue the final recovery PASS/FAIL verdict. 
 - Artifact manifest signing, key custody, atomic publication, and cross-source snapshot semantics require a formal schema before coding.
 
 No backup executor or real backup is implemented in this stage. The next implementation milestone is controlled backup execution behind these typed inventory and safety gates.
+
+## P6-T1 implementation
+
+Added fail-closed controlled backup execution with a server-side run manifest, plan/inventory binding, disposable Docker helpers, PostgreSQL custom dumps, Restic repositories and integrity checks, and `POST /api/backup-runs`. The demo plan and Compose file now declare/mount sample uploads and assign MinIO's `/data` volume. Existing P5 inventory behavior now excludes only conventional PostgreSQL PGDATA from file-volume coverage.
+
+Safety boundary: execution is disabled by default and requires a local Docker daemon, complete inventory, pre-existing worker images, and labelled demo resources. File-volume services must already be quiescent; RestoreProof never stops them. No real runtime backup was run in this environment because Docker/Restic tooling is unavailable.

@@ -259,7 +259,7 @@ def test_schema_error_skips_compose_resolution():
     assert body["backup_execution"] == "not_started"
 
 
-def test_registered_demo_compose_reports_its_missing_sample_upload_mount():
+def test_registered_demo_compose_resolves_declared_sample_upload_mount():
     plan = VALID_YAML.replace("service-name-that-does-not-exist", "postgres").replace(
         "missing-app", "sample-app"
     )
@@ -269,11 +269,10 @@ def test_registered_demo_compose_reports_its_missing_sample_upload_mount():
     ).json()
 
     assert body["schema_validation"] == "valid"
-    assert body["source_resolution"] == "failed"
-    assert any(error["code"] == "mount_missing" for error in body["errors"])
+    assert body["source_resolution"] == "compose_declared"
+    assert not any(error["code"] == "mount_missing" for error in body["errors"])
     assert body["inventory_coverage"] == "incomplete"
     assert body["inventory_comparison"]["uncovered"]
-    assert body["inventory_comparison"]["unsupported"]
     assert (
         body["source_inventory"]["inventory_hash"]
         == body["inventory_comparison"]["inventory_hash"]

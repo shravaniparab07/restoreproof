@@ -113,3 +113,19 @@ Malformed plan YAML and schema failures return HTTP 200 with `valid: false`, `sc
 ```
 
 Stable finding codes include `project_not_registered`, `compose_duplicate_key`, `compose_malformed_yaml`, `service_missing`, `postgres_service_unverifiable`, `database_name_unverifiable`, `database_name_mismatch`, `mount_missing`, `mount_ambiguous`, `duplicate_volume_reference`, `volume_source_unsupported`, `volume_not_declared`, `external_volume_unsupported`, and `volume_driver_unsupported`. Inventory comparison may also report `source_mount_missing`, `database_source_missing`, or other source-specific `reason_code` values. Findings include a field location and sanitized explanation. The response may include service names, named-volume declarations, and container mount destinations, but never bind source paths or environment values. Compose source resolution remains a static declaration check, and backup execution always reports `not_started`.
+
+## Controlled backup run
+
+`POST /api/backup-runs` accepts `yaml`, a server-registered `project_id`, and the exact `expected_inventory_hash` returned by validation. The endpoint reparses the plan, resolves the registered Compose project, rebuilds the inventory, and records a terminal run manifest. Callers cannot supply filesystem paths.
+
+Execution requires an enabled project context, complete unambiguous inventory, local Docker Engine, pre-existing pinned worker images, and correctly labelled project-owned resources. PostgreSQL is backed up with a disposable `pg_dump` worker; raw PGDATA is never mounted. File volumes are mounted read-only in a network-disabled Restic worker. A file volume with a running container attachment is refused because this implementation does not stop or pause services. Complete status requires a nonempty artifact, `pg_restore --list` or `restic check --read-data`, and verified Restic snapshot metadata. Manifests live below `evidence/backup-runs/<run-id>/manifest.json` and omit credential values.
+
+The demo registry is disabled unless `RESTOREPROOF_ENABLE_DEMO_BACKUPS=1`. It also requires server-side `POSTGRES_PASSWORD` and `RESTOREPROOF_RESTIC_PASSWORD` values and a local daemon. Validation remains non-executing. Restore execution is not provided.
+
+## P6-T1 controlled execution status
+
+The executor and `POST /api/backup-runs` are implemented behind server-owned project registration and an opt-in execution flag. The demo Compose configuration now declares the `sample_uploads` volume and mounts it at `/app/data`; the plan also assigns MinIO `/data` to Restic. PostgreSQL's conventional PGDATA mount is excluded from file backup inventory because the logical database source maps to `pg_dump`; this does not cover cluster globals, roles, or tablespaces.
+
+This environment has no Docker CLI, Docker Python SDK, or Restic CLI. Docker-backed integration tests are marked/skipped when the SDK or daemon is absent. Unit tests exercise the pure coverage gate, manifest persistence, secret redaction, artifact existence/integrity gate, and failure recording. No real backup is claimed from this environment.
+
+Execution has additional runtime constraints: only a local daemon is accepted; worker images must already be present; running source file-volume attachments cause refusal; Docker resources require demo ownership labels. PostgreSQL artifacts are staged in a bounded 1 GiB worker tmpfs and may fail for larger databases. Restic repositories are per-source and per-run. The executor does not provide atomic cross-source snapshots, repository retention/pruning, manifest signatures, or restore capability. A failed run may leave run-owned partial artifacts and records them with failed status.

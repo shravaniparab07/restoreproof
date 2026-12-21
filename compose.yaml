@@ -1,6 +1,9 @@
+name: restoreproof-demo
 services:
   postgres:
     image: postgres:16
+    labels:
+      restoreproof.disposable: "true"
     environment:
       POSTGRES_DB: restoreproof
       POSTGRES_USER: restoreproof
@@ -15,6 +18,8 @@ services:
   minio:
     image: minio/minio:latest
     command: server /data --console-address :9001
+    labels:
+      restoreproof.disposable: "true"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-restoreproof}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-local-dev-password}
@@ -25,6 +30,10 @@ services:
       - "9001:9001"
   sample-app:
     build: ./sample_app
+    labels:
+      restoreproof.disposable: "true"
+    volumes:
+      - sample_uploads:/app/data
     ports:
       - "8001:8001"
     depends_on:
@@ -32,4 +41,11 @@ services:
         condition: service_healthy
 volumes:
   postgres_data:
+    labels:
+      restoreproof.disposable: "true"
   minio_data:
+    labels:
+      restoreproof.disposable: "true"
+  sample_uploads:
+    labels:
+      restoreproof.disposable: "true"

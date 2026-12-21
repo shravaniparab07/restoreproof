@@ -109,7 +109,7 @@ def test_inventory_is_immutable():
 def test_comparison_reports_covered_uncovered_unsupported_and_ambiguous_sources():
     document = INVENTORY_COMPOSE.replace(
         "      - app-data:/app/data\n      - app-cache:/app/cache",
-        "      - app-data:/app/data\n      - app-cache:/app/cache\n      - shared-data:/app/shared",
+        "      - app-data:/app/data\n      - app-cache:/app/cache\n      - shared-data:/app/shared\n      - ./unsafe:/app/unsafe",
     ).replace(
         "  app:\n    volumes:",
         "  worker:\n    volumes:\n      - shared-data:/worker/shared\n  app:\n    volumes:",

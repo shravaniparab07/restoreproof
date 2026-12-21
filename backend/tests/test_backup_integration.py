@@ -1,0 +1,101 @@
+"""Real Docker integration coverage; unavailable infrastructure is reported as skipped."""
+import io
+import tarfile
+import time
+import uuid
+from pathlib import Path
+
+import pytest
+
+from app.backup.executor import DockerBackupBackend, POSTGRES_WORKER_IMAGE, RESTIC_WORKER_IMAGE, run_backup
+from app.plans.compose_inspector import ProjectContext, inspect_compose_document
+from app.plans.inventory import build_source_inventory
+from app.plans.schema import BackupPlan
+
+
+@pytest.fixture(scope="module")
+def docker_engine():
+    docker = pytest.importorskip("docker", reason="Docker integration skipped: Docker SDK is unavailable")
+    try:
+        client = docker.from_env(timeout=5)
+        client.ping()
+    except Exception as error:
+        pytest.skip(f"Docker integration skipped: Docker daemon unavailable ({type(error).__name__})")
+    yield client
+    client.close()
+
+
+def test_real_postgres_dump_and_restic_snapshot_in_isolated_resources(docker_engine, tmp_path, monkeypatch):
+    for image in (POSTGRES_WORKER_IMAGE, RESTIC_WORKER_IMAGE):
+        try:
+            docker_engine.images.get(image)
+        except Exception:
+            pytest.skip("Docker integration skipped: pinned PostgreSQL and Restic images must be preloaded")
+    project = f"rp-it-{uuid.uuid4().hex[:10]}"
+    network = docker_engine.networks.create(project, labels={"restoreproof.disposable": "true"})
+    volume = docker_engine.volumes.create(name=f"{project}-files", labels={
+        "com.docker.compose.project": project, "com.docker.compose.volume": "files",
+        "restoreproof.disposable": "true"})
+    database = None
+    seed = None
+    try:
+        database = docker_engine.containers.run(POSTGRES_WORKER_IMAGE,
+            environment={"POSTGRES_DB": "app", "POSTGRES_USER": "postgres", "POSTGRES_PASSWORD": "test-only-password"},
+            detach=True, network=network.name, network_aliases=["postgres"],
+            labels={"com.docker.compose.project": project, "com.docker.compose.service": "postgres",
+                    "restoreproof.disposable": "true"})
+        deadline = time.monotonic() + 45
+        while time.monotonic() < deadline:
+            database.reload()
+            code, _ = database.exec_run(["pg_isready", "-U", "postgres", "-d", "app"])
+            if code == 0:
+                break
+            time.sleep(1)
+        else:
+            pytest.fail("isolated PostgreSQL fixture did not become ready")
+
+        seed = docker_engine.containers.run(RESTIC_WORKER_IMAGE, command=["300"], entrypoint=["/bin/sleep"],
+            volumes={volume.name: {"bind": "/source", "mode": "rw"}}, detach=True,
+            network_disabled=True, labels={"restoreproof.disposable": "true"})
+        payload = b"integration fixture upload"
+        archive_bytes = io.BytesIO()
+        with tarfile.open(fileobj=archive_bytes, mode="w") as archive:
+            info = tarfile.TarInfo("upload.txt")
+            info.size = len(payload)
+            archive.addfile(info, io.BytesIO(payload))
+        assert seed.put_archive("/source", archive_bytes.getvalue())
+        seed.remove(force=True)
+        seed = None
+
+        document = """services:
+  postgres:
+    image: postgres:16
+    environment: {POSTGRES_DB: app, POSTGRES_USER: postgres}
+    volumes: [pgdata:/var/lib/postgresql/data]
+  files:
+    image: example/files
+    volumes: [files:/data]
+volumes:
+  pgdata: {}
+  files: {}
+"""
+        plan = BackupPlan.model_validate({"version": 1,
+            "database": {"service": "postgres", "database": "app", "method": "logical_dump",
+                         "credential_env": "RP_TEST_PASSWORD", "destination": "db/app.dump"},
+            "file_volumes": [{"service": "files", "mount_path": "/data", "destination": "files/data"}]})
+        inventory = build_source_inventory(plan, project, inspect_compose_document(document))
+        context = ProjectContext(Path("."), Path("compose.yaml"), project, True)
+        monkeypatch.setenv("RP_TEST_PASSWORD", "test-only-password")
+        monkeypatch.setenv("RESTOREPROOF_RESTIC_PASSWORD", "restic-test-only-password")
+        result = run_backup(plan, project, inventory, inventory.inventory_hash, DockerBackupBackend(),
+                            {project: context}, tmp_path)
+        assert result["status"] == "complete", result["errors"]
+        assert {item["method"] for item in result["artifacts"]} == {"pg_dump", "restic"}
+        assert all(item["integrity_verified"] and item["size_bytes"] > 0 for item in result["artifacts"])
+    finally:
+        if seed is not None:
+            seed.remove(force=True)
+        if database is not None:
+            database.remove(force=True)
+        volume.remove(force=True)
+        network.remove()

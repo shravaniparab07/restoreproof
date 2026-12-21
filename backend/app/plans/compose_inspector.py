@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,8 @@ class ProjectContext:
 
     root: Path
     compose_file: Path
+    compose_project_name: str | None = None
+    execution_enabled: bool = False
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,8 @@ class ServiceDeclaration:
     mounts: list[MountDeclaration] = field(default_factory=list)
     database_name: str | None = None
     database_name_unresolved: bool = False
+    database_user: str | None = None
+    database_user_unresolved: bool = False
 
 
 @dataclass
@@ -85,7 +90,12 @@ class ComposeResolution:
 
 _project_root = Path(__file__).resolve().parents[3]
 PROJECT_REGISTRY: dict[str, ProjectContext] = {
-    "restoreproof-demo": ProjectContext(_project_root, _project_root / "compose.yaml"),
+    "restoreproof-demo": ProjectContext(
+        _project_root,
+        _project_root / "compose.yaml",
+        compose_project_name="restoreproof-demo",
+        execution_enabled=os.getenv("RESTOREPROOF_ENABLE_DEMO_BACKUPS") == "1",
+    ),
 }
 
 
@@ -217,7 +227,11 @@ def inspect_compose_document(document: str) -> ComposeInventory:
             continue
         image = config.get("image") if isinstance(config.get("image"), str) else None
         database_name, database_unresolved = _environment_value(config, "POSTGRES_DB")
-        service = ServiceDeclaration(image, database_name=database_name, database_name_unresolved=database_unresolved)
+        database_user, user_unresolved = _environment_value(config, "POSTGRES_USER")
+        service = ServiceDeclaration(image, database_name=database_name,
+                                     database_name_unresolved=database_unresolved,
+                                     database_user=database_user or ("postgres" if not user_unresolved else None),
+                                     database_user_unresolved=user_unresolved)
         raw_mounts = config.get("volumes", [])
         if not isinstance(raw_mounts, list):
             findings.append(_finding(f"services.{name}.volumes", "compose_mounts_invalid", "Compose service mounts are invalid."))

@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.demo import run_demo
+from app.backup.executor import DockerBackupBackend, run_backup
 from app.plans.compose_inspector import resolve_plan_sources
 from app.plans.inventory import build_source_inventory, compare_source_inventory
 from app.plans.schema import parse_backup_plan_yaml
@@ -23,6 +24,14 @@ class BackupPlanValidationRequest(BaseModel):
 
     yaml: str
     project_id: str | None = None
+
+
+class BackupRunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    yaml: str
+    project_id: str
+    expected_inventory_hash: str
 
 
 def _safe_field_path(location: tuple[Any, ...], error_type: str) -> str:
@@ -200,3 +209,23 @@ def validate_backup_plan(request: BackupPlanValidationRequest) -> dict[str, Any]
         "plan": None,
         "errors": errors,
     }
+
+
+@app.post("/api/backup-runs")
+def create_backup_run(request: BackupRunRequest) -> dict[str, Any]:
+    """Execute only a fully covered plan against a server-registered project."""
+    try:
+        plan = parse_backup_plan_yaml(request.yaml)
+    except (ValidationError, yaml.YAMLError, ValueError, TypeError, UnicodeError):
+        raise HTTPException(422, detail={"code": "plan_invalid", "message": "Backup plan is invalid."}) from None
+    resolution = resolve_plan_sources(plan, request.project_id)
+    if resolution.inventory is None or resolution.status != "declared":
+        raise HTTPException(409, detail={"code": "source_resolution_failed", "message": "Compose source resolution failed."})
+    inventory = build_source_inventory(plan, request.project_id, resolution.inventory)
+    from app.plans.compose_inspector import PROJECT_REGISTRY
+    try:
+        result = run_backup(plan, request.project_id, inventory, request.expected_inventory_hash,
+                            DockerBackupBackend(), PROJECT_REGISTRY)
+    except Exception:
+        raise HTTPException(500, detail={"code": "run_record_failed", "message": "Backup run could not be recorded."}) from None
+    return result

@@ -62,3 +62,7 @@ For `restoreproof-demo`, static inspection finds a `postgres` database declarati
 - The registry is an in-code server-owned mapping and contains one demo project.
 
 The next design document specifies a controlled executor boundary. No backup execution is part of this stage.
+
+## P6-T1 implementation note
+
+P6-T1 changed the inventory treatment of the conventional PostgreSQL PGDATA destination: it is omitted from file-volume source coverage because the matching database source is backed up logically with `pg_dump`. It is never mounted in a Restic worker. Other PostgreSQL persistent mounts remain unsupported. The default sample plan now assigns both sample uploads and MinIO `/data`; static coverage still does not establish runtime availability.
