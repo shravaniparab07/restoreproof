@@ -40,6 +40,9 @@ def test_validate_endpoint_returns_structural_success_without_claiming_sources_e
             "inventory": None,
             "findings": [],
         },
+        "source_inventory": None,
+        "inventory_comparison": None,
+        "inventory_coverage": "not_performed",
         "backup_execution": "not_started",
         "execution_started": False,
         "plan": {
@@ -149,6 +152,10 @@ volumes:
     assert body["schema_validation"] == "valid"
     assert body["compose_source_resolution"]["status"] == "declared"
     assert body["compose_source_resolution"]["inventory"]["declared_services"] == ["app", "postgres"]
+    assert body["inventory_coverage"] == "complete"
+    assert body["source_inventory"]["evidence_scope"] == "compose_declarations"
+    assert len(body["source_inventory"]["inventory_hash"]) == 64
+    assert len(body["inventory_comparison"]["covered"]) == 2
     assert body["backup_execution"] == "not_started"
     assert body["execution_started"] is False
     assert "API_PRIVATE_VALUE" not in response.text
@@ -181,6 +188,41 @@ volumes: {}
     assert body["source_resolution"] == "failed"
     assert body["valid"] is False
     assert any(error["code"] == "mount_missing" for error in body["errors"])
+
+
+def test_declared_plan_sources_can_still_have_uncovered_compose_state(tmp_path, monkeypatch):
+    compose_file = tmp_path / "compose.yaml"
+    compose_file.write_text(
+        """services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: restoreproof
+  app:
+    volumes:
+      - app-state:/app/data
+  worker:
+    volumes:
+      - worker-state:/worker/data
+volumes:
+  app-state: {}
+  worker-state: {}
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(PROJECT_REGISTRY, "coverage-project", ProjectContext(tmp_path, compose_file))
+    plan = VALID_YAML.replace("service-name-that-does-not-exist", "postgres").replace("missing-app", "app")
+
+    body = client.post(
+        "/api/backup-plans/validate",
+        json={"yaml": plan, "project_id": "coverage-project"},
+    ).json()
+
+    assert body["source_resolution"] == "compose_declared"
+    assert body["valid"] is False
+    assert body["inventory_coverage"] == "incomplete"
+    assert body["inventory_comparison"]["uncovered"]
+    assert any(error["code"] == "source_uncovered" for error in body["errors"])
 
 
 def test_unknown_project_returns_safe_finding_without_echoing_project_id():
@@ -229,3 +271,11 @@ def test_registered_demo_compose_reports_its_missing_sample_upload_mount():
     assert body["schema_validation"] == "valid"
     assert body["source_resolution"] == "failed"
     assert any(error["code"] == "mount_missing" for error in body["errors"])
+    assert body["inventory_coverage"] == "incomplete"
+    assert body["inventory_comparison"]["uncovered"]
+    assert body["inventory_comparison"]["unsupported"]
+    assert (
+        body["source_inventory"]["inventory_hash"]
+        == body["inventory_comparison"]["inventory_hash"]
+    )
+    assert "local-dev-only" not in str(body)

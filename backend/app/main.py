@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.demo import run_demo
 from app.plans.compose_inspector import resolve_plan_sources
+from app.plans.inventory import build_source_inventory, compare_source_inventory
 from app.plans.schema import parse_backup_plan_yaml
 
 app = FastAPI(title="RestoreProof API", version="0.1.0")
@@ -127,6 +128,9 @@ def validate_backup_plan(request: BackupPlanValidationRequest) -> dict[str, Any]
                     "inventory": None,
                     "findings": [],
                 },
+                "source_inventory": None,
+                "inventory_comparison": None,
+                "inventory_coverage": "not_performed",
                 "backup_execution": "not_started",
                 "execution_started": False,
                 "plan": plan.model_dump(mode="json"),
@@ -137,16 +141,45 @@ def validate_backup_plan(request: BackupPlanValidationRequest) -> dict[str, Any]
             {"path": finding.path, "code": finding.code, "message": finding.message}
             for finding in resolution.findings
         ]
+        source_inventory = (
+            build_source_inventory(plan, request.project_id, resolution.inventory)
+            if resolution.inventory is not None else None
+        )
+        comparison = compare_source_inventory(source_inventory) if source_inventory else None
+        inventory_complete = comparison is not None and not any((
+            comparison.uncovered,
+            comparison.unsupported,
+            comparison.ambiguous,
+        ))
+        inventory_findings = []
+        if source_inventory is not None:
+            for source in source_inventory.sources:
+                if source.disposition == "covered":
+                    continue
+                message = {
+                    "uncovered": "Persistent source has no backup assignment.",
+                    "unsupported": "Persistent source is unsupported for the current backup method.",
+                    "ambiguous": "Persistent source has conflicting declarations or backup assignments.",
+                }[source.disposition]
+                inventory_findings.append({
+                    "path": f"source_inventory.{source.source_id}",
+                    "code": source.reason_code or f"source_{source.disposition}",
+                    "message": message,
+                })
+        all_errors = [*source_findings, *inventory_findings]
         return {
-            "valid": resolution.status == "declared",
+            "valid": resolution.status == "declared" and inventory_complete,
             "validation_scope": "schema_and_compose",
             "schema_validation": "valid",
             "source_resolution": "compose_declared" if resolution.status == "declared" else "failed",
             "compose_source_resolution": resolution.as_dict(),
+            "source_inventory": source_inventory.model_dump(mode="json") if source_inventory else None,
+            "inventory_comparison": comparison.model_dump(mode="json") if comparison else None,
+            "inventory_coverage": "complete" if inventory_complete else "incomplete",
             "backup_execution": "not_started",
             "execution_started": False,
             "plan": plan.model_dump(mode="json"),
-            "errors": source_findings,
+            "errors": all_errors,
         }
 
     return {
@@ -159,6 +192,9 @@ def validate_backup_plan(request: BackupPlanValidationRequest) -> dict[str, Any]
             "inventory": None,
             "findings": [],
         },
+        "source_inventory": None,
+        "inventory_comparison": None,
+        "inventory_coverage": "not_performed",
         "backup_execution": "not_started",
         "execution_started": False,
         "plan": None,

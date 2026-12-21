@@ -32,7 +32,7 @@ uvicorn app.main:app --reload --port 8000
 API endpoints:
 - `GET /api/health`
 - `POST /api/demo/run` with `{"fault":"missing_uploads"}`, `{"fault":"missing_record"}`, or `{"fault":"missing_secret"}`
-- `POST /api/backup-plans/validate` with `{"yaml":"<backup plan YAML>","project_id":"restoreproof-demo"}`. `project_id` is optional and must match a server-registered context; without it, only schema validation runs. Compose resolution checks static declarations only and never executes a backup. See [backup plan validation API](docs/api/backup-plan-validation.md).
+- `POST /api/backup-plans/validate` with `{"yaml":"<backup plan YAML>","project_id":"restoreproof-demo"}`. `project_id` is optional and must match a server-registered context; without it, only schema validation runs. Compose resolution checks static declarations and returns a stable source inventory/coverage comparison; it never executes a backup. See [backup plan validation API](docs/api/backup-plan-validation.md).
 
 ## Run the frontend
 
@@ -53,7 +53,7 @@ pytest
 ruff check app tests
 ```
 
-Plan validation distinguishes Pydantic schema checks from read-only Compose declaration checks. A result with `source_resolution: "compose_declared"` confirms only that sources are declared in the selected Compose YAML; it does not prove runtime containers or volume contents exist. Backup execution remains unimplemented.
+Plan validation distinguishes Pydantic schema checks, read-only Compose declaration checks, source inventory coverage, and backup execution. A result with `source_resolution: "compose_declared"` confirms only that sources are declared in the selected Compose YAML; it does not prove runtime containers or volume contents exist. Backup execution remains unimplemented. The proposed executor contract is documented in [lifecycle stage 06](docs/lifecycle/06-backup-execution-design.md).
 
 ## Docker foundation
 

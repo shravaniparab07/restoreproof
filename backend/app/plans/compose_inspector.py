@@ -261,7 +261,7 @@ def _load_registered_document(project_id: str, registry: dict[str, ProjectContex
     return document, None
 
 
-def _is_postgres_image(image: str | None) -> bool:
+def is_postgres_image(image: str | None) -> bool:
     if not image or "$" in image:
         return False
     without_digest = image.split("@", 1)[0]
@@ -304,7 +304,7 @@ def resolve_plan_sources(
     database_service = inventory.services.get(plan.database.service)
     if database_service is None:
         findings.append(_finding(database_path, "service_missing", "PostgreSQL service is not declared in Compose."))
-    elif not _is_postgres_image(database_service.image):
+    elif not is_postgres_image(database_service.image):
         findings.append(_finding(database_path, "postgres_service_unverifiable", "Service is not declared with a static PostgreSQL image."))
     else:
         if database_service.database_name_unresolved:
@@ -364,5 +364,6 @@ __all__ = [
     "ComposeResolution",
     "ProjectContext",
     "inspect_compose_document",
+    "is_postgres_image",
     "resolve_plan_sources",
 ]

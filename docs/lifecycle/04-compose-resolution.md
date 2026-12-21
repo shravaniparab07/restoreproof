@@ -38,4 +38,4 @@ Compose findings have stable codes and field locations, including missing servic
 - The project registry is an in-code server-controlled mapping with one demo project. There is no user-configurable registration API.
 - The current sample Compose service has no `/app/data` mount, so the example plan's file source fails against `restoreproof-demo`, as intended.
 
-The next milestone is a verified source inventory that can safely feed a backup executor. That executor remains out of scope here.
+P5-T1 adds the immutable declaration-scoped source inventory and coverage comparison described in `05-source-inventory.md`. Controlled backup execution remains a separate milestone.
