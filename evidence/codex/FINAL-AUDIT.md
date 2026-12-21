@@ -11,14 +11,14 @@ Date: 2026-12-21
 
 ## Lifecycle assessment
 
-1. **Understand — complete assessment evidence:** `docs/lifecycle/01-understand.md`, `evidence/codex/UNDERSTAND-01.md`.
-2. **Design — complete design evidence for typed plan/inventory/execution:** `docs/lifecycle/02-design.md`, `docs/lifecycle/06-backup-execution-design.md`, `evidence/codex/DESIGN-01.md`, `INVENTORY-01.md`.
-3. **Implement — substantial code delivered through P9:** lifecycle docs 03–07 and evidence `IMPLEMENT-01.md`, `COMPOSE-01.md`, `INVENTORY-01.md`, `BACKUP-01.md`, `RESTORE-01.md`, `VERIFY-01.md`, `REPAIR-01.md`.
-4. **Test — unit/API tests pass; Docker integration skipped:** final command output below; per-task evidence files above.
-5. **Evaluate — partial:** synthetic checks and documented limitations exist; no independent security review, performance benchmark or real Docker recovery evaluation.
-6. **Deploy — not performed:** no deployment artifact, deployed target or release evidence.
-7. **Monitor — not implemented:** `/api/health` is a basic response only; there is no metrics, alerting or ongoing monitoring.
-8. **Automate — partial:** P9 has deterministic diagnosis, explicit approval and a synthetic loop. The real infrastructure chain was not exercised.
+1. **Understand ï¿½ complete assessment evidence:** `docs/lifecycle/01-understand.md`, `evidence/codex/UNDERSTAND-01.md`.
+2. **Design ï¿½ complete design evidence for typed plan/inventory/execution:** `docs/lifecycle/02-design.md`, `docs/lifecycle/06-backup-execution-design.md`, `evidence/codex/DESIGN-01.md`, `INVENTORY-01.md`.
+3. **Implement ï¿½ substantial code delivered through P9:** lifecycle docs 03ï¿½07 and evidence `IMPLEMENT-01.md`, `COMPOSE-01.md`, `INVENTORY-01.md`, `BACKUP-01.md`, `RESTORE-01.md`, `VERIFY-01.md`, `REPAIR-01.md`.
+4. **Test ï¿½ unit/API tests pass; Docker integration skipped:** final command output below; per-task evidence files above.
+5. **Evaluate ï¿½ partial:** synthetic checks and documented limitations exist; no independent security review, performance benchmark or real Docker recovery evaluation.
+6. **Deploy ï¿½ not performed:** no deployment artifact, deployed target or release evidence.
+7. **Monitor ï¿½ not implemented:** `/api/health` is a basic response only; there is no metrics, alerting or ongoing monitoring.
+8. **Automate ï¿½ partial:** P9 has deterministic diagnosis, explicit approval and a synthetic loop. The real infrastructure chain was not exercised.
 
 ## Final verification commands
 
@@ -44,3 +44,6 @@ Docker Python SDK is unavailable, and the Docker CLI is not installed. No real D
 ## Publication
 
 The checkout has no Git remote. GitHub search results included unrelated repositories with the same name, so they cannot establish publication of this checkout. Publication and challenge submission remain unconfirmed; this audit does not claim submission completion.
+
+
+Final guide commit: 7137f7b02809a71866dd097fee257f685671a5ca (Codex-Task: FINAL-AUDIT).
