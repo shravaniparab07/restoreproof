@@ -47,8 +47,8 @@ def test_real_postgres_dump_and_restic_snapshot_in_isolated_resources(docker_eng
     database = None
     seed = None
     try:
-        networking_config = docker.types.NetworkingConfig({
-            network.name: docker.types.EndpointConfig("1.0", aliases=["postgres"])
+        networking_config = docker_engine.api.create_networking_config({
+            network.name: docker_engine.api.create_endpoint_config(aliases=["postgres"])
         })
         database = docker_engine.containers.create(POSTGRES_WORKER_IMAGE,
             environment={"POSTGRES_DB": "app", "POSTGRES_USER": "postgres", "POSTGRES_PASSWORD": "test-only-password"},
