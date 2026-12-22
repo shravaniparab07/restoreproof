@@ -8,15 +8,35 @@ from pathlib import Path
 import pytest
 
 from app.backup.executor import (
-    DockerBackupBackend,
     POSTGRES_WORKER_IMAGE,
     RESTIC_WORKER_IMAGE,
+    DockerBackupBackend,
     run_backup,
 )
 from app.backup.restore import DockerRestoreBackend, run_restore
 from app.plans.compose_inspector import ProjectContext, inspect_compose_document
 from app.plans.inventory import build_source_inventory
 from app.plans.schema import BackupPlan
+
+
+def _safe_docker_archive_error_category(explanation: object) -> str:
+    if not isinstance(explanation, str):
+        return "unclassified"
+    text = explanation.casefold()
+    if "permission denied" in text or "operation not permitted" in text:
+        return "permission_denied"
+    if "no such file or directory" in text or "path does not exist" in text:
+        return "destination_missing"
+    if "tar" in text or "archive" in text:
+        return "invalid_archive"
+    return "unclassified"
+
+
+def test_docker_archive_error_category_never_returns_daemon_text():
+    explanation = "archive rejected: secret-value must not be emitted"
+    assert _safe_docker_archive_error_category(explanation) == "invalid_archive"
+    assert explanation not in _safe_docker_archive_error_category(explanation)
+    assert _safe_docker_archive_error_category(None) == "unclassified"
 
 
 @pytest.fixture(scope="module")
@@ -107,7 +127,9 @@ volumes:
             except docker.errors.APIError as error:
                 diagnostics.append({"operation_id": operation_id,
                                     "exception_type": type(error).__name__,
-                                    "status_code": getattr(error, "status_code", None)})
+                                    "status_code": getattr(error, "status_code", None),
+                                    "error_category": _safe_docker_archive_error_category(
+                                        getattr(error, "explanation", None))})
                 raise
 
         class DiagnosticContainer:
