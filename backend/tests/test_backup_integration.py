@@ -8,10 +8,9 @@ from pathlib import Path
 import pytest
 
 from app.backup.executor import (
-    ExecutionFailure,
+    DockerBackupBackend,
     POSTGRES_WORKER_IMAGE,
     RESTIC_WORKER_IMAGE,
-    DockerBackupBackend,
     run_backup,
 )
 from app.backup.restore import DockerRestoreBackend, run_restore
@@ -102,20 +101,54 @@ volumes:
         monkeypatch.setenv("RESTOREPROOF_RESTIC_PASSWORD", "restic-test-only-password")
         diagnostics = []
 
+        def capture(operation_id, call, *args, **kwargs):
+            try:
+                return call(*args, **kwargs)
+            except docker.errors.APIError as error:
+                diagnostics.append({"operation_id": operation_id,
+                                    "exception_type": type(error).__name__,
+                                    "status_code": getattr(error, "status_code", None)})
+                raise
+
+        class DiagnosticContainer:
+            def __init__(self, container):
+                self._container = container
+
+            def put_archive(self, *args, **kwargs):
+                return capture("postgres.secret_upload", self._container.put_archive, *args, **kwargs)
+
+            def exec_run(self, command, *args, **kwargs):
+                operation_id = ("postgres.pg_dump_exec" if command and command[0] == "pg_dump"
+                                else "postgres.dump_integrity_exec")
+                return capture(operation_id, self._container.exec_run, command, *args, **kwargs)
+
+            def get_archive(self, *args, **kwargs):
+                return capture("postgres.dump_archive_retrieval", self._container.get_archive,
+                               *args, **kwargs)
+
+            def remove(self, *args, **kwargs):
+                return capture("postgres.helper_cleanup", self._container.remove, *args, **kwargs)
+
+        class DiagnosticContainers:
+            def __init__(self, containers):
+                self._containers = containers
+
+            def list(self, *args, **kwargs):
+                return capture("postgres.container_list", self._containers.list, *args, **kwargs)
+
+            def run(self, *args, **kwargs):
+                container = capture("postgres.helper_create", self._containers.run, *args, **kwargs)
+                return DiagnosticContainer(container)
+
+        class DiagnosticClient:
+            def __init__(self, client):
+                self.containers = DiagnosticContainers(client.containers)
+                self.images = client.images
+
         class DiagnosticBackupBackend(DockerBackupBackend):
             def _pg_dump(self, client, context, source, destination, credential):
-                try:
-                    return super()._pg_dump(client, context, source, destination, credential)
-                except (docker.errors.DockerException, ExecutionFailure) as error:
-                    diagnostics.append({"stage": "postgres.logical_dump", "exception_type": type(error).__name__})
-                    raise
-
-            def _restic(self, client, context, source, destination):
-                try:
-                    return super()._restic(client, context, source, destination)
-                except (docker.errors.DockerException, ExecutionFailure) as error:
-                    diagnostics.append({"stage": "files.restic_snapshot", "exception_type": type(error).__name__})
-                    raise
+                return super()._pg_dump(DiagnosticClient(client), context, source,
+                                        destination, credential)
 
         result = run_backup(plan, project, inventory, inventory.inventory_hash, DiagnosticBackupBackend(),
                             {project: context}, tmp_path)
