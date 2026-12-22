@@ -140,13 +140,15 @@ volumes:
             try:
                 return call(*args, **kwargs)
             except docker.errors.APIError as error:
-                diagnostics.append({"operation_id": operation_id,
-                                    "exception_type": type(error).__name__,
-                                    "status_code": getattr(error, "status_code", None),
-                                    "error_category": _safe_docker_archive_error_category(
-                                        getattr(error, "explanation", None))})
+                diagnostics.append({
+                    "operation_id": operation_id,
+                    "exception_type": type(error).__name__,
+                    "status_code": getattr(error, "status_code", None),
+                    "error_category": _safe_docker_archive_error_category(
+                        getattr(error, "explanation", None), {}
+                    ),
+                })
                 raise
-
         class DiagnosticContainer:
             def __init__(self, container):
                 self._container = container
