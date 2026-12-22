@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.backup.executor import (
+    ExecutionFailure,
     POSTGRES_WORKER_IMAGE,
     RESTIC_WORKER_IMAGE,
     DockerBackupBackend,
@@ -99,9 +100,26 @@ volumes:
         context = ProjectContext(Path("."), Path("compose.yaml"), project, True)
         monkeypatch.setenv("RP_TEST_PASSWORD", "test-only-password")
         monkeypatch.setenv("RESTOREPROOF_RESTIC_PASSWORD", "restic-test-only-password")
-        result = run_backup(plan, project, inventory, inventory.inventory_hash, DockerBackupBackend(),
+        diagnostics = []
+
+        class DiagnosticBackupBackend(DockerBackupBackend):
+            def _pg_dump(self, client, context, source, destination, credential):
+                try:
+                    return super()._pg_dump(client, context, source, destination, credential)
+                except (docker.errors.DockerException, ExecutionFailure) as error:
+                    diagnostics.append({"stage": "postgres.logical_dump", "exception_type": type(error).__name__})
+                    raise
+
+            def _restic(self, client, context, source, destination):
+                try:
+                    return super()._restic(client, context, source, destination)
+                except (docker.errors.DockerException, ExecutionFailure) as error:
+                    diagnostics.append({"stage": "files.restic_snapshot", "exception_type": type(error).__name__})
+                    raise
+
+        result = run_backup(plan, project, inventory, inventory.inventory_hash, DiagnosticBackupBackend(),
                             {project: context}, tmp_path)
-        assert result["status"] == "complete", result["errors"]
+        assert result["status"] == "complete", {"errors": result["errors"], "diagnostics": diagnostics}
         assert {item["method"] for item in result["artifacts"]} == {"pg_dump", "restic"}
         assert all(item["integrity_verified"] and item["size_bytes"] > 0 for item in result["artifacts"])
         restored = run_restore(result["run_id"], DockerRestoreBackend(), {project: context},
