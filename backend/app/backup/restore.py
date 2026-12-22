@@ -158,7 +158,7 @@ def run_restore(backup_run_id: str, backend: RestoreBackend,
                 statuses.append({"source_id": item["source_id"], "method": item["method"],
                                  "status": "failed", "error_code": error.code})
                 raise
-            except Exception:  # noqa: BLE001 -- withhold restore worker exception details
+            except Exception:  # withhold restore worker exception details
                 statuses.append({"source_id": item["source_id"], "method": item["method"],
                                  "status": "failed", "error_code": "restore_worker_failed"})
                 raise ExecutionFailure("restore_worker_failed", "Restore worker failed; internal details were withheld.") from None
