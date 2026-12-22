@@ -1,0 +1,78 @@
+﻿name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-unit:
+    name: Lint and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      # actions/checkout v5.0.0
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      # actions/setup-python v7.0.0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install backend development dependencies
+        run: pip install -e ".[dev]"
+      - name: Run Ruff
+        run: ruff check app tests
+      - name: Run unit tests
+        run: python -m pytest -q -rs --ignore=tests/test_backup_integration.py
+
+  docker-integration:
+    name: Docker integration test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      # actions/checkout v5.0.0
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      # actions/setup-python v7.0.0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install backend development dependencies
+        run: pip install -e ".[dev]"
+      - name: Verify Docker daemon
+        run: docker info
+      - name: Pull pinned worker images
+        run: |
+          docker pull postgres@sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea
+          docker pull restic/restic@sha256:8f5a62b422a2cb1277ea0dd6e826fe1acf649e5b9f02d60e5268d5fd1976255a
+      - name: Run integration test
+        run: python -m pytest -q -rs --junitxml=integration-results.xml tests/test_backup_integration.py
+      - name: Require integration test to run without skips
+        run: |
+          python - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse("integration-results.xml").getroot()
+          suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
+          test_count = sum(int(suite.attrib.get("tests", "0")) for suite in suites)
+          skipped_count = sum(int(suite.attrib.get("skipped", "0")) for suite in suites)
+          if test_count != 1 or skipped_count != 0:
+              sys.exit(
+                  f"Expected exactly one executed integration test and no skips; "
+                  f"found tests={test_count}, skipped={skipped_count}."
+              )
+          print(f"Confirmed: {test_count} integration test executed with no skips.")
+          PY
