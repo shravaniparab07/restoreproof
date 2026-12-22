@@ -136,6 +136,7 @@ volumes:
         monkeypatch.setenv("RESTOREPROOF_RESTIC_PASSWORD", "restic-test-only-password")
         diagnostics = []
 
+
         def capture(operation_id, call, *args, **kwargs):
             try:
                 return call(*args, **kwargs)
@@ -149,6 +150,7 @@ volumes:
                     ),
                 })
                 raise
+
         class DiagnosticContainer:
             def __init__(self, container):
                 self._container = container
@@ -209,7 +211,6 @@ volumes:
 
         result = run_backup(plan, project, inventory, inventory.inventory_hash, DiagnosticBackupBackend(),
                             {project: context}, tmp_path)
-        print("DOCKER DIAGNOSTICS:", diagnostics)
         assert result["status"] == "complete", {"errors": result["errors"], "diagnostics": diagnostics}
         assert {item["method"] for item in result["artifacts"]} == {"pg_dump", "restic"}
         assert all(item["integrity_verified"] and item["size_bytes"] > 0 for item in result["artifacts"])
