@@ -20,16 +20,31 @@ The lifecycle audit, stage evidence index, setup and demo, limitations, and publ
 - `frontend/`: React/TypeScript recovery overview UI.
 - `plans/default.yaml`: example versioned backup plan.
 
-## Run the backend
+## Run the backend (judge demo)
 
-```bash
+Use Python 3.12 or newer. The no-Docker synthetic demos do not need a `.env` file or any environment variables. In PowerShell from the repository root:
+
+```powershell
 cd backend
-python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
-pip install -e ".[dev]"
-uvicorn app.main:app --reload --port 8000
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
+
+Leave that terminal running. In a second PowerShell terminal, from any directory, call the health endpoint and both deterministic demos:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/health
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/demo/recovery-verification
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/demo/recovery-loop
+```
+
+Expected health response is `status: ok`. The recovery-verification response has `complete_recovery.status: VERIFIED` and `missing_record_recovery.status: FAILED` with a `missing_record` discrepancy. The recovery-loop response has `before.status: FAILED`, a diagnosis and repair proposal, explicit synthetic approval, `after.status: VERIFIED`, and `real_backup_restore_executed: false`. For a browser interface to the API, open `http://127.0.0.1:8000/docs`.
+
+The `frontend/` directory contains an existing React/TypeScript/Vite UI, but it is not needed for this demo. Its dependencies use `latest`, there is no checked-in lockfile, and a Node/npm setup was not verified here.
+
+Real backup or restore requires separate Docker infrastructure, credentials and explicit enablement. These demo commands do not exercise those paths.
 
 API endpoints:
 - `GET /api/health`
