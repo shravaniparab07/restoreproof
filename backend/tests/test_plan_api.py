@@ -5,7 +5,6 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.plans.compose_inspector import PROJECT_REGISTRY, ProjectContext
 
-
 client = TestClient(app)
 VALID_YAML = """\
 version: 1

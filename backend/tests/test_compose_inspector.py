@@ -7,7 +7,6 @@ from app.plans.compose_inspector import (
 )
 from app.plans.schema import BackupPlan
 
-
 COMPOSE_YAML = """\
 services:
   postgres:

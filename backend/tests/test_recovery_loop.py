@@ -1,6 +1,7 @@
 import json
-from fastapi.testclient import TestClient
+
 import yaml
+from fastapi.testclient import TestClient
 
 from app.agent.recovery_loop import (
     approve_plan,
@@ -10,9 +11,8 @@ from app.agent.recovery_loop import (
     propose_repair,
     run_synthetic_repair_demo,
 )
-from app.main import app
 from app.backup.executor import _canonical_hash
-
+from app.main import app
 
 SOURCE = "src_" + "c" * 24
 FAILED = {"status": "FAILED", "sources": [{"source_id": SOURCE, "method": "pg_dump", "status": "FAILED",

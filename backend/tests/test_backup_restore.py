@@ -8,7 +8,6 @@ from app.backup.executor import ExecutionFailure, _artifact_info, _canonical_has
 from app.backup.restore import run_restore
 from app.plans.compose_inspector import ProjectContext
 
-
 PROJECT = "restore-project"
 PG_ID = "src_" + "a" * 24
 RESTIC_ID = "src_" + "b" * 24

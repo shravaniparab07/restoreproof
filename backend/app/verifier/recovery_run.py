@@ -39,7 +39,7 @@ def run_verification(restore_run_id: str,
             raise ValueError("restore_evidence_incomplete")
         for record in records:
             if not isinstance(record, dict) or not isinstance(record.get("source_id"), str):
-                raise ValueError("restore_evidence_invalid")
+                raise TypeError("restore_evidence_invalid")
             source_id, method = record["source_id"], record.get("method")
             if record.get("status") != "verified":
                 source_results.append({"source_id": source_id, "method": method, "status": "UNVERIFIED",
@@ -48,7 +48,7 @@ def run_verification(restore_run_id: str,
                 continue
             restored_to = record.get("restored_to")
             if not isinstance(restored_to, str):
-                raise ValueError("restore_evidence_invalid")
+                raise TypeError("restore_evidence_invalid")
             relative = PurePosixPath(restored_to)
             if relative.is_absolute() or any(part in {"", ".", ".."} for part in restored_to.split("/")):
                 raise ValueError("restore_path_unsafe")
@@ -90,7 +90,7 @@ def run_verification(restore_run_id: str,
         report = verification_report(restore_run_id, [{"source_id": "", "method": "unknown",
             "status": "UNVERIFIED", "expected_count": None, "actual_count": None,
             "discrepancies": [], "reasons": [reason]}])
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fail closed as UNVERIFIED without exposing internals
         report = verification_report(restore_run_id, [{"source_id": "", "method": "unknown",
             "status": "UNVERIFIED", "expected_count": None, "actual_count": None,
             "discrepancies": [], "reasons": ["verification_internal_error"]}])

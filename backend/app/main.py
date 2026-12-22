@@ -6,14 +6,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.demo import run_demo, run_recovery_verification_demo
-from app.backup.executor import DockerBackupBackend, run_backup
-from app.backup.restore import DockerRestoreBackend, run_restore
 from app.agent.recovery_loop import (
     create_persisted_proposal,
     execute_approved_proposal,
     run_synthetic_repair_demo,
 )
+from app.backup.executor import DockerBackupBackend, run_backup
+from app.backup.restore import DockerRestoreBackend, run_restore
+from app.demo import run_demo, run_recovery_verification_demo
 from app.plans.compose_inspector import resolve_plan_sources
 from app.plans.inventory import build_source_inventory, compare_source_inventory
 from app.plans.schema import parse_backup_plan_yaml
@@ -271,7 +271,7 @@ def create_backup_run(request: BackupRunRequest) -> dict[str, Any]:
     try:
         result = run_backup(plan, request.project_id, inventory, request.expected_inventory_hash,
                             DockerBackupBackend(), PROJECT_REGISTRY)
-    except Exception:
+    except Exception:  # noqa: BLE001 -- return a sanitized API error for unexpected run failures
         raise HTTPException(500, detail={"code": "run_record_failed", "message": "Backup run could not be recorded."}) from None
     return result
 

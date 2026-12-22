@@ -122,7 +122,7 @@ def run_backup(plan: BackupPlan, project_id: str, inventory: SourceInventory,
                                 "status": "failed", "artifact": artifact_rel,
                                 "integrity_verified": False, "error_code": error.code})
                 raise
-            except Exception:
+            except Exception:  # noqa: BLE001 -- withhold worker exception details from run evidence
                 records.append({"source_id": source.source_id, "method": source.backup_method,
                                 "status": "failed", "artifact": artifact_rel,
                                 "integrity_verified": False, "error_code": "backup_command_failed"})
@@ -130,7 +130,7 @@ def run_backup(plan: BackupPlan, project_id: str, inventory: SourceInventory,
         status = "complete"
     except ExecutionFailure as error:
         errors.append({"code": error.code, "message": error.message})
-    except Exception:
+    except Exception:  # noqa: BLE001 -- keep unexpected executor errors out of public manifests
         errors.append({"code": "backup_failed", "message": "Backup run failed; internal details were withheld."})
     finished = datetime.now(UTC)
     manifest: dict[str, Any] = {
@@ -169,7 +169,7 @@ class DockerBackupBackend:
             return self._restic(client, context, source, destination)
         except ExecutionFailure:
             raise
-        except Exception:
+        except Exception:  # noqa: BLE001 -- convert Docker SDK details to a safe failure code
             raise ExecutionFailure("docker_operation_failed", "Docker operation failed; internal details were withheld.") from None
         finally:
             client.close()
@@ -187,7 +187,7 @@ class DockerBackupBackend:
     def _worker(client: Any, image: str, network: str | None, mounts: list[Any], run_id: str) -> Any:
         try:
             client.images.get(image)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- report image lookup failures without SDK details
             raise ExecutionFailure("worker_image_missing", "Pinned backup worker image must already exist locally.") from None
         labels = {"restoreproof.disposable": "true", "restoreproof.run_id": run_id}
         return client.containers.run(image, command=["300"], entrypoint=["/bin/sleep"],
@@ -242,7 +242,7 @@ class DockerBackupBackend:
             user = source.database_user or "postgres"
             escaped_password = credential.replace("\\", "\\\\").replace(":", "\\:")
             self._put_secret(helper, f"{source.service}:5432:{source.database}:{user}:{escaped_password}", "pgpass")
-            code, output = self._exec(helper, ["pg_dump", "--format=custom", "--no-owner", "--no-acl",
+            code, _ = self._exec(helper, ["pg_dump", "--format=custom", "--no-owner", "--no-acl",
                 "--host", source.service, "--username", user, "--dbname", source.database,
                 "--file", "/tmp/restoreproof.dump"], environment={"PGPASSFILE": "/run/restoreproof/pgpass"})
             if code != 0:

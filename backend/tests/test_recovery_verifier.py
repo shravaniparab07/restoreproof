@@ -11,7 +11,6 @@ from app.main import app
 from app.verifier.recovery import verify_database_records, verify_files
 from app.verifier.recovery_run import run_verification
 
-
 DB_ID = "src_" + "a" * 24
 FILES_ID = "src_" + "b" * 24
 EXPECTED_RECORDS = [

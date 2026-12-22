@@ -4,7 +4,6 @@ from pydantic import ValidationError
 
 from app.plans.schema import BackupPlan, parse_backup_plan_yaml
 
-
 VALID_YAML = """\
 version: 1
 database:
@@ -180,5 +179,5 @@ def test_yaml_parser_rejects_documents_over_65536_utf8_bytes():
 
 
 def test_yaml_parser_rejects_non_mapping_document():
-    with pytest.raises(ValueError, match="must contain a mapping"):
+    with pytest.raises(TypeError, match="must contain a mapping"):
         parse_backup_plan_yaml("- version\n- 1\n")

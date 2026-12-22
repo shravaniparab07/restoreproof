@@ -11,7 +11,6 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from app.plans.compose_inspector import ComposeInventory, MountDeclaration, is_postgres_image
 from app.plans.schema import BackupPlan
 
-
 SOURCE_INVENTORY_VERSION = 1
 SourceKind = Literal["postgres_database", "named_volume_mount"]
 BackupMethod = Literal["pg_dump", "restic"]
@@ -39,7 +38,7 @@ class InventorySource(ImmutableModel):
     reason_code: str | None = None
 
     @model_validator(mode="after")
-    def disposition_matches_method(self) -> "InventorySource":
+    def disposition_matches_method(self) -> InventorySource:
         if self.disposition in {"covered", "uncovered"} and self.backup_method is None:
             raise ValueError("covered and uncovered sources require a supported backup method")
         if self.disposition == "unsupported" and self.backup_method is not None:

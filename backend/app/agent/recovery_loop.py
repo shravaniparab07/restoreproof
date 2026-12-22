@@ -95,7 +95,7 @@ def run_synthetic_repair_demo() -> dict[str, Any]:
     source_id = "src_" + "3" * 24
     expected = [{"record_id": "order-1", "payload": {"total": 100}},
                 {"record_id": "order-2", "payload": {"total": 200}}]
-    from app.verifier.recovery import verify_database_records, verification_report
+    from app.verifier.recovery import verification_report, verify_database_records
 
     failed = verification_report("synthetic-restore-before", [
         verify_database_records(source_id, expected, expected[:1])])
@@ -136,7 +136,7 @@ def create_persisted_proposal(verification_report_id: str, plan_yaml: str,
         raise ValueError("verification_report_not_actionable")
     raw_plan = safe_load_unique_yaml(plan_yaml)
     if not isinstance(raw_plan, dict):
-        raise ValueError("plan_invalid")
+        raise TypeError("plan_invalid")
     proposal = propose_repair(report, raw_plan)
     proposal_id = str(uuid.uuid4())
     proposal.update({"proposal_id": proposal_id, "verification_run_id": verification_report_id,

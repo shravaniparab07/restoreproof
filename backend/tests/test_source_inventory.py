@@ -9,7 +9,6 @@ from app.plans.compose_inspector import inspect_compose_document
 from app.plans.inventory import build_source_inventory, compare_source_inventory
 from app.plans.schema import BackupPlan
 
-
 INVENTORY_COMPOSE = """\
 services:
   postgres:

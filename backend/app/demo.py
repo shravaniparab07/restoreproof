@@ -10,7 +10,7 @@ from pathlib import Path
 from app.agent.planner import propose_repairs
 from app.verifier.engine import verify_restore
 from app.verifier.ledger import CommitLedger
-from app.verifier.recovery import verify_database_records, verify_files, verification_report
+from app.verifier.recovery import verification_report, verify_database_records, verify_files
 
 
 def run_demo(fault: str = "missing_uploads") -> dict:

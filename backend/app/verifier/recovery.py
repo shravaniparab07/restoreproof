@@ -12,7 +12,7 @@ def _record_map(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     result: dict[str, dict[str, Any]] = {}
     for record in records:
         if not isinstance(record, dict) or not isinstance(record.get("record_id"), (str, int)):
-            raise ValueError("records_require_record_id")
+            raise TypeError("records_require_record_id")
         record_id = str(record["record_id"])
         if record_id in result:
             raise ValueError("duplicate_record_id")

@@ -21,8 +21,8 @@ def propose_repairs(failed_checks: list[str], plan: dict) -> list[Repair]:
     if "encryption_dependency" in failed_checks:
         repairs.append(Repair("request_secret_from_operator",
                               "The encryption key is unavailable and cannot be safely reconstructed.", True))
-    if "ledger_completeness" in failed_checks or "record_checksums" in failed_checks:
-        if plan.get("database_method") != "logical_dump":
-            repairs.append(Repair("set_database_method:logical_dump",
-                                  "Use a transactionally consistent logical database dump."))
+    if (("ledger_completeness" in failed_checks or "record_checksums" in failed_checks)
+            and plan.get("database_method") != "logical_dump"):
+        repairs.append(Repair("set_database_method:logical_dump",
+                              "Use a transactionally consistent logical database dump."))
     return repairs

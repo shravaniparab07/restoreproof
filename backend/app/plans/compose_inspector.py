@@ -1,8 +1,8 @@
 """Read-only inspection of registered Docker Compose project declarations."""
 from __future__ import annotations
 
-import re
 import os
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -11,7 +11,6 @@ import yaml
 
 from app.plans.schema import BackupPlan
 from app.plans.yaml_utils import safe_load_unique_yaml
-
 
 MAX_COMPOSE_BYTES = 1024 * 1024
 PROJECT_ID = re.compile(r"^[a-z][a-z0-9-]{0,62}$")
@@ -184,14 +183,14 @@ def inspect_compose_document(document: str) -> ComposeInventory:
         raise ValueError("compose_document_too_large")
     data = safe_load_unique_yaml(document)
     if not isinstance(data, dict):
-        raise ValueError("compose_document_not_mapping")
+        raise TypeError("compose_document_not_mapping")
 
     raw_services = data.get("services")
     if not isinstance(raw_services, dict) or not raw_services:
         raise ValueError("compose_services_missing")
     raw_volumes = data.get("volumes", {})
     if not isinstance(raw_volumes, dict):
-        raise ValueError("compose_volumes_invalid")
+        raise TypeError("compose_volumes_invalid")
 
     volumes: dict[str, str] = {}
     findings: list[ComposeFinding] = []
@@ -306,7 +305,7 @@ def resolve_plan_sources(
             None,
             [_finding("compose", code, "Registered Compose YAML is malformed or has duplicate keys.")],
         )
-    except ValueError as error:
+    except (ValueError, TypeError) as error:
         code = str(error) if str(error) in {
             "compose_document_too_large", "compose_document_not_mapping", "compose_services_missing",
             "compose_volumes_invalid",

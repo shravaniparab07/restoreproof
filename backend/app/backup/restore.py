@@ -158,14 +158,14 @@ def run_restore(backup_run_id: str, backend: RestoreBackend,
                 statuses.append({"source_id": item["source_id"], "method": item["method"],
                                  "status": "failed", "error_code": error.code})
                 raise
-            except Exception:
+            except Exception:  # noqa: BLE001 -- withhold restore worker exception details
                 statuses.append({"source_id": item["source_id"], "method": item["method"],
                                  "status": "failed", "error_code": "restore_worker_failed"})
                 raise ExecutionFailure("restore_worker_failed", "Restore worker failed; internal details were withheld.") from None
         result_status = "verified" if all(item["status"] == "verified" for item in statuses) else "unverified"
     except ExecutionFailure as error:
         errors.append({"code": error.code, "message": error.message})
-    except Exception:
+    except Exception:  # noqa: BLE001 -- keep unexpected restore errors out of public manifests
         errors.append({"code": "restore_failed", "message": "Restore attempt failed; internal details were withheld."})
     if result_status == "failed":
         shutil.rmtree(run_dir / "restored", ignore_errors=True)
@@ -231,7 +231,7 @@ class DockerRestoreBackend:
             raise ExecutionFailure("restore_method_unsupported", "Backup method is unsupported for restoration.")
         except ExecutionFailure:
             raise
-        except Exception:
+        except Exception:  # noqa: BLE001 -- convert Docker SDK details to a safe failure code
             raise ExecutionFailure("restore_worker_failed", "Restore worker failed; internal details were withheld.") from None
         finally:
             client.close()
@@ -239,7 +239,7 @@ class DockerRestoreBackend:
     def _restore_postgres(self, client: Any, artifact: Path, run_id: str) -> dict[str, Any]:
         try:
             client.images.get(POSTGRES_WORKER_IMAGE)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- report image lookup failures without SDK details
             raise ExecutionFailure("worker_image_missing", "Pinned PostgreSQL restore image must already exist locally.") from None
         container = client.containers.run(
             POSTGRES_WORKER_IMAGE, detach=True, network_disabled=True,
@@ -282,7 +282,7 @@ class DockerRestoreBackend:
                         metadata: dict[str, Any], run_id: str) -> dict[str, Any]:
         try:
             client.images.get(RESTIC_WORKER_IMAGE)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- report image lookup failures without SDK details
             raise ExecutionFailure("worker_image_missing", "Pinned Restic restore image must already exist locally.") from None
         snapshot_id = metadata.get("snapshot_id")
         if not isinstance(snapshot_id, str) or not re.fullmatch(r"[0-9a-f]{8,64}", snapshot_id):
@@ -347,7 +347,7 @@ class DockerRestoreBackend:
             return {"verified": True, "snapshot_id": snapshot_id,
                     "restored_file_count": len(actual_files), "restored_tree_sha256": digest.hexdigest(),
                     "checks": ["snapshot_identity", "restic_check_read_data", "restic_restore_exit_status", "restored_file_count"]}
-        except Exception:
+        except Exception:  # noqa: BLE001 -- clean isolated output for any failed restore operation
             shutil.rmtree(destination, ignore_errors=True)
             raise
         finally:

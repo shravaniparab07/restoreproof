@@ -16,7 +16,6 @@ from pydantic import (
 
 from app.plans.yaml_utils import safe_load_unique_yaml
 
-
 SERVICE_NAME = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$")
 DATABASE_NAME = re.compile(r"^[a-zA-Z0-9_][a-zA-Z0-9_$-]{0,62}$")
 ENV_NAME = re.compile(r"^[A-Z_][A-Z0-9_]{0,127}$")
@@ -117,7 +116,7 @@ class BackupPlan(StrictModel):
         return value
 
     @model_validator(mode="after")
-    def destinations_are_unique(self) -> "BackupPlan":
+    def destinations_are_unique(self) -> BackupPlan:
         destinations = [self.database.destination, *(source.destination for source in self.file_volumes)]
         if len(set(destinations)) != len(destinations):
             raise ValueError("backup destinations must be unique")
@@ -132,7 +131,7 @@ def parse_backup_plan_yaml(document: str) -> BackupPlan:
         raise ValueError("backup plan YAML exceeds the 65536-byte limit")
     raw = safe_load_unique_yaml(document)
     if not isinstance(raw, dict):
-        raise ValueError("backup plan YAML must contain a mapping")
+        raise TypeError("backup plan YAML must contain a mapping")
     return BackupPlan.model_validate(raw)
 
 

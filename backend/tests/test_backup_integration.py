@@ -7,7 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from app.backup.executor import DockerBackupBackend, POSTGRES_WORKER_IMAGE, RESTIC_WORKER_IMAGE, run_backup
+from app.backup.executor import (
+    POSTGRES_WORKER_IMAGE,
+    RESTIC_WORKER_IMAGE,
+    DockerBackupBackend,
+    run_backup,
+)
 from app.backup.restore import DockerRestoreBackend, run_restore
 from app.plans.compose_inspector import ProjectContext, inspect_compose_document
 from app.plans.inventory import build_source_inventory
@@ -20,17 +25,19 @@ def docker_engine():
     try:
         client = docker.from_env(timeout=5)
         client.ping()
-    except Exception as error:
+    except docker.errors.DockerException as error:
         pytest.skip(f"Docker integration skipped: Docker daemon unavailable ({type(error).__name__})")
     yield client
     client.close()
 
 
 def test_real_postgres_dump_and_restic_snapshot_in_isolated_resources(docker_engine, tmp_path, monkeypatch):
+    import docker
+
     for image in (POSTGRES_WORKER_IMAGE, RESTIC_WORKER_IMAGE):
         try:
             docker_engine.images.get(image)
-        except Exception:
+        except docker.errors.ImageNotFound:
             pytest.skip("Docker integration skipped: pinned PostgreSQL and Restic images must be preloaded")
     project = f"rp-it-{uuid.uuid4().hex[:10]}"
     network = docker_engine.networks.create(project, labels={"restoreproof.disposable": "true"})
@@ -40,9 +47,12 @@ def test_real_postgres_dump_and_restic_snapshot_in_isolated_resources(docker_eng
     database = None
     seed = None
     try:
+        networking_config = {
+            network.name: docker.types.EndpointConfig(aliases=["postgres"])
+        }
         database = docker_engine.containers.run(POSTGRES_WORKER_IMAGE,
             environment={"POSTGRES_DB": "app", "POSTGRES_USER": "postgres", "POSTGRES_PASSWORD": "test-only-password"},
-            detach=True, network=network.name, network_aliases=["postgres"],
+            detach=True, network=network.name, networking_config=networking_config,
             labels={"com.docker.compose.project": project, "com.docker.compose.service": "postgres",
                     "restoreproof.disposable": "true"})
         deadline = time.monotonic() + 45
