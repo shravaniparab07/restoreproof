@@ -201,6 +201,9 @@ class DockerBackupBackend:
     def _put_secret(container: Any, secret: str, filename: str) -> None:
         if any(char in secret for char in "\r\n\x00"):
             raise ExecutionFailure("credential_invalid", "Credential contains unsupported characters.")
+        result = container.exec_run(["mkdir", "-p", "/run/restoreproof"])
+        if result.exit_code != 0:
+            raise ExecutionFailure("secret_upload_failed", "Temporary credential directory could not be prepared.")
         with tempfile.TemporaryDirectory() as temp_dir:
             archive_path = Path(temp_dir) / "secret.tar"
             with tarfile.open(archive_path, "w") as archive:

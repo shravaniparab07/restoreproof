@@ -1,3 +1,5 @@
+import io
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -23,6 +25,46 @@ PLAN = BackupPlan.model_validate({
                  "credential_env": "TEST_DB_PASSWORD", "destination": "db/dump"},
     "file_volumes": [{"service": "files", "mount_path": "/data", "destination": "files/data"}],
 })
+
+
+def test_secret_upload_prepares_target_directory_and_writes_single_private_file():
+    class Container:
+        def __init__(self):
+            self.commands = []
+            self.archive_path = None
+            self.archive = None
+
+        def exec_run(self, command):
+            self.commands.append(command)
+            return type("ExecResult", (), {"exit_code": 0})()
+
+        def put_archive(self, path, archive):
+            self.archive_path = path
+            self.archive = archive
+            return True
+
+    container = Container()
+    DockerBackupBackend._put_secret(container, "test-secret", "pgpass")
+
+    assert container.commands == [["mkdir", "-p", "/run/restoreproof"]]
+    assert container.archive_path == "/run/restoreproof"
+    with tarfile.open(fileobj=io.BytesIO(container.archive), mode="r:*") as archive:
+        members = archive.getmembers()
+        assert [member.name for member in members] == ["pgpass"]
+        assert members[0].mode == 0o600
+        assert archive.extractfile(members[0]).read() == b"test-secret"
+
+
+def test_secret_upload_stops_if_target_directory_cannot_be_prepared():
+    class Container:
+        def exec_run(self, command):
+            return type("ExecResult", (), {"exit_code": 1})()
+
+        def put_archive(self, path, archive):
+            pytest.fail("archive upload must not run when the target directory is unavailable")
+
+    with pytest.raises(ExecutionFailure, match="Temporary credential directory"):
+        DockerBackupBackend._put_secret(Container(), "test-secret", "pgpass")
 
 
 class FakeBackend:
