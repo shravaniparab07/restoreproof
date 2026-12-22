@@ -19,14 +19,25 @@ from app.plans.inventory import build_source_inventory
 from app.plans.schema import BackupPlan
 
 
-def _safe_docker_archive_error_category(explanation: object) -> str:
+def _safe_docker_archive_error_category(explanation: object, host_config: dict) -> str:
     if not isinstance(explanation, str):
         return "unclassified"
     text = explanation.casefold()
     if "permission denied" in text or "operation not permitted" in text:
         return "permission_denied"
-    if "no such file or directory" in text or "path does not exist" in text:
+    if any(phrase in text for phrase in ("not a directory", "no such file or directory",
+                                         "path does not exist", "destination path")):
         return "destination_missing"
+    if "read-only file system" in text or "readonly file system" in text:
+        if host_config.get("ReadonlyRootfs") is True:
+            return "read_only_root_filesystem"
+        if host_config.get("target_mount_rw") is False:
+            return "read_only_mount"
+    if "read-only" in text or "readonly" in text:
+        if host_config.get("ReadonlyRootfs") is True:
+            return "read_only_root_filesystem"
+        if host_config.get("target_mount_rw") is False:
+            return "read_only_mount"
     if "tar" in text or "archive" in text:
         return "invalid_archive"
     return "unclassified"
@@ -34,9 +45,13 @@ def _safe_docker_archive_error_category(explanation: object) -> str:
 
 def test_docker_archive_error_category_never_returns_daemon_text():
     explanation = "archive rejected: secret-value must not be emitted"
-    assert _safe_docker_archive_error_category(explanation) == "invalid_archive"
-    assert explanation not in _safe_docker_archive_error_category(explanation)
-    assert _safe_docker_archive_error_category(None) == "unclassified"
+    assert _safe_docker_archive_error_category(explanation, {}) == "invalid_archive"
+    assert explanation not in _safe_docker_archive_error_category(explanation, {})
+    assert _safe_docker_archive_error_category("not a directory", {}) == "destination_missing"
+    assert _safe_docker_archive_error_category("read-only file system", {"ReadonlyRootfs": True}) == "read_only_root_filesystem"
+    assert _safe_docker_archive_error_category("read-only file system", {"target_mount_rw": False}) == "read_only_mount"
+    assert _safe_docker_archive_error_category("unknown response", {}) == "unclassified"
+    assert _safe_docker_archive_error_category(None, {}) == "unclassified"
 
 
 @pytest.fixture(scope="module")
@@ -135,9 +150,27 @@ volumes:
         class DiagnosticContainer:
             def __init__(self, container):
                 self._container = container
+                host_config = container.attrs.get("HostConfig", {})
+                mount = next((item for item in container.attrs.get("Mounts", [])
+                              if item.get("Destination") == "/run/restoreproof"), {})
+                self.host_config = {
+                    "ReadonlyRootfs": host_config.get("ReadonlyRootfs"),
+                    "tmpfs_target_configured": "/run/restoreproof" in host_config.get("Tmpfs", {}),
+                    "target_mount_type": mount.get("Type"),
+                    "target_mount_rw": mount.get("RW"),
+                }
 
             def put_archive(self, *args, **kwargs):
-                return capture("postgres.secret_upload", self._container.put_archive, *args, **kwargs)
+                try:
+                    return self._container.put_archive(*args, **kwargs)
+                except docker.errors.APIError as error:
+                    diagnostics.append({"operation_id": "postgres.secret_upload",
+                                        "exception_type": type(error).__name__,
+                                        "status_code": getattr(error, "status_code", None),
+                                        "error_category": _safe_docker_archive_error_category(
+                                            getattr(error, "explanation", None), self.host_config),
+                                        "helper_host_config": self.host_config})
+                    raise
 
             def exec_run(self, command, *args, **kwargs):
                 operation_id = ("postgres.pg_dump_exec" if command and command[0] == "pg_dump"
