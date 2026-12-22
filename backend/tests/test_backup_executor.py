@@ -4,7 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from app.backup.executor import DockerBackupBackend, ExecutionFailure, execution_gate, run_backup
+from app.backup.executor import (
+    POSTGRES_WORKER_IMAGE,
+    RESTIC_WORKER_IMAGE,
+    DockerBackupBackend,
+    ExecutionFailure,
+    execution_gate,
+    run_backup,
+)
 from app.plans.compose_inspector import ProjectContext, inspect_compose_document
 from app.plans.inventory import build_source_inventory
 from app.plans.schema import BackupPlan
@@ -181,3 +188,95 @@ def test_tool_integrity_failure_cannot_become_success(tmp_path, monkeypatch):
     assert result["status"] == "failed"
     assert result["artifacts"][0]["error_code"] == "pg_dump_integrity_failed"
     assert not result["artifacts"][0]["integrity_verified"]
+
+
+def _capturing_client(volume_name="fixture_uploads"):
+    calls = {}
+
+    class Helper:
+        removed = False
+
+        def remove(self, **kwargs):
+            Helper.removed = True
+
+    class Client:
+        class images:
+            @staticmethod
+            def get(image):
+                return object()
+
+        class volumes:
+            @staticmethod
+            def list(filters):
+                return [type("Volume", (), {"name": volume_name})()]
+
+        class containers:
+            @staticmethod
+            def list(**kwargs):
+                return []
+
+            @staticmethod
+            def run(image, **kwargs):
+                calls["kwargs"] = kwargs
+                return Helper()
+
+    return Client(), calls, Helper
+
+
+def test_restic_backup_worker_receives_mount_objects_not_volume_dicts(tmp_path, monkeypatch):
+    docker_types = pytest.importorskip("docker.types")
+    monkeypatch.delenv("RESTOREPROOF_RESTIC_PASSWORD", raising=False)
+    client, calls, helper = _capturing_client()
+    source = next(item for item in inventory().sources if item.source_kind == "named_volume_mount")
+    context = ProjectContext(Path("."), Path("compose.yaml"), "fixture", True)
+    repo = tmp_path / "repo"
+
+    with pytest.raises(ExecutionFailure) as caught:  # stops right after the worker is created
+        DockerBackupBackend()._restic(client, context, source, repo)
+
+    assert caught.value.code == "credential_unavailable"
+    kwargs = calls["kwargs"]
+    assert "volumes" not in kwargs
+    assert kwargs["mounts"] == [
+        docker_types.Mount(target="/source", source="fixture_uploads", type="volume", read_only=True),
+        docker_types.Mount(target="/repository", source=str(repo.resolve()), type="bind"),
+    ]
+    assert all(isinstance(mount, docker_types.Mount) for mount in kwargs["mounts"])
+    assert kwargs["read_only"] is True and kwargs["cap_drop"] == ["ALL"]
+    assert kwargs["security_opt"] == ["no-new-privileges:true"]
+    assert helper.removed
+
+
+def test_worker_uses_mounts_keyword_and_keeps_postgres_helper_without_mounts():
+    client, calls, _ = _capturing_client()
+    DockerBackupBackend._worker(client, POSTGRES_WORKER_IMAGE, "project_net", [], "run-1")
+    kwargs = calls["kwargs"]
+    assert kwargs["mounts"] == [] and "volumes" not in kwargs
+    assert kwargs["read_only"] is True and kwargs["cap_drop"] == ["ALL"]
+    assert kwargs["tmpfs"]["/run/restoreproof"] == "rw,noexec,nosuid,size=1m"
+
+
+@pytest.mark.parametrize("shape", ["backup_restic", "restore_restic", "postgres_helper"])
+def test_docker_sdk_accepts_worker_mount_arguments_before_contacting_daemon(shape):
+    docker = pytest.importorskip("docker")
+    from docker.types import Mount
+
+    mounts = {
+        "backup_restic": [Mount(target="/source", source="vol", type="volume", read_only=True),
+                          Mount(target="/repository", source="/tmp/repo", type="bind")],
+        "restore_restic": [Mount(target="/repository", source="/tmp/repo", type="bind", read_only=True),
+                           Mount(target="/restore", source="/tmp/out", type="bind")],
+        "postgres_helper": [],
+    }[shape]
+    # No daemon is contacted: invalid arguments fail client-side (TypeError); valid ones
+    # get as far as the connection attempt, which is refused on a closed local port.
+    sdk = docker.DockerClient(base_url="tcp://127.0.0.1:9", version="1.44", timeout=1)
+    try:
+        with pytest.raises(Exception) as caught:
+            sdk.containers.create(RESTIC_WORKER_IMAGE, command=["300"], entrypoint=["/bin/sleep"],
+                                  mounts=mounts, read_only=True, network_disabled=True,
+                                  tmpfs={"/run/restoreproof": "rw,noexec,nosuid,size=1m"})
+        assert not isinstance(caught.value, TypeError)
+        assert type(caught.value).__name__ == "ConnectionError"
+    finally:
+        sdk.close()

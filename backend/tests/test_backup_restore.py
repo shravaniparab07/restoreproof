@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from app.backup.executor import ExecutionFailure, _artifact_info, _canonical_hash
-from app.backup.restore import run_restore
+from app.backup.restore import DockerRestoreBackend, run_restore
 from app.plans.compose_inspector import ProjectContext
 
 PROJECT = "restore-project"
@@ -150,3 +150,47 @@ def test_missing_manifest_is_recorded_as_failed_attempt(tmp_path):
     result = run_restore(missing_id, FakeRestore(), contexts(), backup_root, tmp_path / "restores")
     assert result["status"] == "failed"
     assert result["errors"][0]["code"] == "manifest_unavailable"
+
+
+def test_restic_restore_worker_receives_mount_objects_not_volume_dicts(tmp_path, monkeypatch):
+    docker_types = pytest.importorskip("docker.types")
+    monkeypatch.setenv("RESTOREPROOF_RESTIC_PASSWORD", "test-only-password")
+    artifact = tmp_path / "repository"
+    artifact.mkdir()
+    destination = tmp_path / "restored"
+    captured = {}
+
+    class Worker:
+        removed = False
+
+        def put_archive(self, path, data):
+            raise RuntimeError("stop after worker creation")
+
+        def remove(self, **kwargs):
+            Worker.removed = True
+
+    class Client:
+        class images:
+            @staticmethod
+            def get(image):
+                return object()
+
+        class containers:
+            @staticmethod
+            def run(image, **kwargs):
+                captured.update(kwargs)
+                return Worker()
+
+    with pytest.raises(RuntimeError, match="stop after worker creation"):
+        DockerRestoreBackend()._restore_restic(
+            Client(), artifact, destination, {"snapshot_id": "0123456789abcdef"}, "restore-1")
+
+    assert "volumes" not in captured
+    assert captured["mounts"] == [
+        docker_types.Mount(target="/repository", source=str(artifact.resolve()), type="bind",
+                           read_only=True),
+        docker_types.Mount(target="/restore", source=str(destination.resolve()), type="bind"),
+    ]
+    assert captured["network_disabled"] is True and captured["read_only"] is True
+    assert captured["cap_drop"] == ["ALL"]
+    assert Worker.removed

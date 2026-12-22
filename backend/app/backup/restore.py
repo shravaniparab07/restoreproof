@@ -291,13 +291,15 @@ class DockerRestoreBackend:
         if not password or any(char in password for char in "\r\n\x00"):
             raise ExecutionFailure("credential_unavailable", "Restic clean-room credential is unavailable.")
         destination.mkdir(parents=True, exist_ok=False)
+        from docker.types import Mount
         worker = client.containers.run(
             RESTIC_WORKER_IMAGE, command=["300"], entrypoint=["/bin/sleep"], detach=True,
             network_disabled=True, read_only=True, cap_drop=["ALL"],
             security_opt=["no-new-privileges:true"], mem_limit="512m", pids_limit=64,
             tmpfs={"/run/restoreproof": "rw,noexec,nosuid,size=1m", "/tmp": "rw,noexec,nosuid,size=64m"},
-            volumes=[{"source": str(artifact.resolve(strict=True)), "target": "/repository", "type": "bind", "read_only": True},
-                     {"source": str(destination.resolve(strict=True)), "target": "/restore", "type": "bind"}],
+            mounts=[Mount(target="/repository", source=str(artifact.resolve(strict=True)),
+                          type="bind", read_only=True),
+                    Mount(target="/restore", source=str(destination.resolve(strict=True)), type="bind")],
             labels={"restoreproof.disposable": "true", "restoreproof.restore_run_id": run_id},
         )
         try:

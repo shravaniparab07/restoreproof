@@ -191,7 +191,7 @@ class DockerBackupBackend:
             raise ExecutionFailure("worker_image_missing", "Pinned backup worker image must already exist locally.") from None
         labels = {"restoreproof.disposable": "true", "restoreproof.run_id": run_id}
         return client.containers.run(image, command=["300"], entrypoint=["/bin/sleep"],
-            network=network, volumes=mounts, detach=True, read_only=True, cap_drop=["ALL"],
+            network=network, mounts=mounts, detach=True, read_only=True, cap_drop=["ALL"],
             security_opt=["no-new-privileges:true"], mem_limit="512m", pids_limit=64,
             network_disabled=network is None,
             tmpfs={"/run/restoreproof": "rw,noexec,nosuid,size=1m", "/tmp": "rw,noexec,nosuid,size=1g"},
@@ -276,9 +276,10 @@ class DockerBackupBackend:
             raise ExecutionFailure("volume_in_use", "File volume must be quiescent; executor will not stop source containers.")
         repo = destination
         repo.mkdir()
+        from docker.types import Mount
         helper = self._worker(client, RESTIC_WORKER_IMAGE, None,
-            [{"source": volume_name, "target": "/source", "type": "volume", "read_only": True},
-             {"source": str(repo.resolve()), "target": "/repository", "type": "bind"}], str(uuid.uuid4()))
+            [Mount(target="/source", source=volume_name, type="volume", read_only=True),
+             Mount(target="/repository", source=str(repo.resolve()), type="bind")], str(uuid.uuid4()))
         try:
             password = os.environ.get("RESTOREPROOF_RESTIC_PASSWORD")
             if not password:
