@@ -158,7 +158,7 @@ def run_restore(backup_run_id: str, backend: RestoreBackend,
                 statuses.append({"source_id": item["source_id"], "method": item["method"],
                                  "status": "failed", "error_code": error.code})
                 raise
-            except Exception:  # withhold restore worker exception details
+            except (OSError, RuntimeError, TimeoutError, TypeError, ValueError):
                 statuses.append({"source_id": item["source_id"], "method": item["method"],
                                  "status": "failed", "error_code": "restore_worker_failed"})
                 raise ExecutionFailure("restore_worker_failed", "Restore worker failed; internal details were withheld.") from None
@@ -347,7 +347,7 @@ class DockerRestoreBackend:
             return {"verified": True, "snapshot_id": snapshot_id,
                     "restored_file_count": len(actual_files), "restored_tree_sha256": digest.hexdigest(),
                     "checks": ["snapshot_identity", "restic_check_read_data", "restic_restore_exit_status", "restored_file_count"]}
-        except Exception:  # noqa: BLE001 -- clean isolated output for any failed restore operation
+        except Exception:
             shutil.rmtree(destination, ignore_errors=True)
             raise
         finally:

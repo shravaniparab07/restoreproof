@@ -47,12 +47,14 @@ def test_real_postgres_dump_and_restic_snapshot_in_isolated_resources(docker_eng
     database = None
     seed = None
     try:
+        networking_config = docker.types.NetworkingConfig({
+            network.name: docker.types.EndpointConfig("1.0", aliases=["postgres"])
+        })
         database = docker_engine.containers.create(POSTGRES_WORKER_IMAGE,
             environment={"POSTGRES_DB": "app", "POSTGRES_USER": "postgres", "POSTGRES_PASSWORD": "test-only-password"},
-            network_mode="none",
+            network=network.name, networking_config=networking_config,
             labels={"com.docker.compose.project": project, "com.docker.compose.service": "postgres",
                     "restoreproof.disposable": "true"})
-        network.connect(database, aliases=["postgres"])
         database.start()
         deadline = time.monotonic() + 45
         while time.monotonic() < deadline:
