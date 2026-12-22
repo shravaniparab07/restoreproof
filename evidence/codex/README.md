@@ -57,4 +57,4 @@ All listed full commit references were checked with `git cat-file -e` in the loc
 
 ## Publication check
 
-The public repository is `https://github.com/shravaniparab07/restoreproof`. Local `master` tracks `origin/master` at `93143a459ee0bc9d54055123e8b37355c7abf6b5a`. GitHub repository metadata reported public visibility, and that exact commit was fetched through the GitHub connector. This confirms repository publication, not challenge submission acceptance.
+The public repository is `https://github.com/shravaniparab07/restoreproof`. Local `master` tracks `origin/master` at `3c9450028746b6352b6ac8f2936e3abf2caf4183`. GitHub repository metadata reported public visibility, and that exact commit was fetched through the GitHub connector. This confirms repository publication, not challenge submission acceptance.

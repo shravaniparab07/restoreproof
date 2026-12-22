@@ -103,4 +103,4 @@ The skip is Docker-dependent integration coverage; no real Docker recovery was e
 
 ## Publication status
 
-The local `origin` is `https://github.com/shravaniparab07/restoreproof.git`, and `master` tracks `origin/master` at `93143a459ee0bc9d54055123e8b37355c7abf6b5a`. GitHub repository metadata reports the repository as public, and the same commit was fetched through the GitHub connector. Repository publication is confirmed. Challenge submission or acceptance is not confirmed by publication alone.
+The local `origin` is `https://github.com/shravaniparab07/restoreproof.git`, and `master` tracks `origin/master` at `3c9450028746b6352b6ac8f2936e3abf2caf4183`. GitHub repository metadata reports the repository as public, and the same commit was fetched through the GitHub connector. Repository publication is confirmed. Challenge submission or acceptance is not confirmed by publication alone.
