@@ -140,7 +140,7 @@ volumes:
         def capture(operation_id, call, *args, **kwargs):
             try:
                 return call(*args, **kwargs)
-            except docker.errors.APIError as error:
+            except Exception as error:
                 diagnostics.append({
                     "operation_id": operation_id,
                     "exception_type": type(error).__name__,
@@ -152,8 +152,9 @@ volumes:
                 raise
 
         class DiagnosticContainer:
-            def __init__(self, container):
+            def __init__(self, container, prefix):
                 self._container = container
+                self._prefix = prefix
                 host_config = container.attrs.get("HostConfig", {})
                 mount = next((item for item in container.attrs.get("Mounts", [])
                               if item.get("Destination") == "/run/restoreproof"), {})
@@ -167,47 +168,84 @@ volumes:
             def put_archive(self, *args, **kwargs):
                 try:
                     return self._container.put_archive(*args, **kwargs)
-                except docker.errors.APIError as error:
-                    diagnostics.append({"operation_id": "postgres.secret_upload",
-                                        "exception_type": type(error).__name__,
-                                        "status_code": getattr(error, "status_code", None),
-                                        "error_category": _safe_docker_archive_error_category(
-                                            getattr(error, "explanation", None), self.host_config),
-                                        "helper_host_config": self.host_config})
+                except Exception as error:
+                    diagnostics.append({
+                        "operation_id": f"{self._prefix}.secret_upload",
+                        "exception_type": type(error).__name__,
+                        "status_code": getattr(error, "status_code", None),
+                        "error_category": _safe_docker_archive_error_category(
+                            getattr(error, "explanation", None), self.host_config),
+                        "helper_host_config": self.host_config,
+                    })
                     raise
 
             def exec_run(self, command, *args, **kwargs):
-                operation_id = ("postgres.pg_dump_exec" if command and command[0] == "pg_dump"
-                                else "postgres.dump_integrity_exec")
-                return capture(operation_id, self._container.exec_run, command, *args, **kwargs)
+                if command and command[0] == "pg_dump":
+                    operation_id = "postgres.pg_dump_exec"
+                elif command and command[0] == "pg_restore":
+                    operation_id = "postgres.dump_integrity_exec"
+                elif command and command[0] == "mkdir":
+                    operation_id = f"{self._prefix}.secret_directory_prepare"
+                else:
+                    operation_id = f"{self._prefix}.command_exec"
+                return capture(operation_id, self._container.exec_run,
+                               command, *args, **kwargs)
 
             def get_archive(self, *args, **kwargs):
-                return capture("postgres.dump_archive_retrieval", self._container.get_archive,
-                               *args, **kwargs)
+                return capture("postgres.dump_archive_retrieval",
+                               self._container.get_archive, *args, **kwargs)
 
             def remove(self, *args, **kwargs):
-                return capture("postgres.helper_cleanup", self._container.remove, *args, **kwargs)
+                return capture(f"{self._prefix}.helper_cleanup",
+                               self._container.remove, *args, **kwargs)
+
+            def __getattr__(self, name):
+                return getattr(self._container, name)
 
         class DiagnosticContainers:
-            def __init__(self, containers):
+            def __init__(self, containers, prefix):
                 self._containers = containers
+                self._prefix = prefix
 
             def list(self, *args, **kwargs):
-                return capture("postgres.container_list", self._containers.list, *args, **kwargs)
+                return capture(f"{self._prefix}.container_list", self._containers.list,
+                               *args, **kwargs)
 
             def run(self, *args, **kwargs):
-                container = capture("postgres.helper_create", self._containers.run, *args, **kwargs)
-                return DiagnosticContainer(container)
+                container = capture(f"{self._prefix}.helper_create", self._containers.run,
+                                    *args, **kwargs)
+                return DiagnosticContainer(container, self._prefix)
+
+        class DiagnosticVolumes:
+            def __init__(self, volumes):
+                self._volumes = volumes
+
+            def list(self, *args, **kwargs):
+                return capture("restic.volume_lookup", self._volumes.list,
+                               *args, **kwargs)
+
+        class DiagnosticImages:
+            def __init__(self, images):
+                self._images = images
+
+            def get(self, *args, **kwargs):
+                return capture("restic.image_lookup", self._images.get,
+                               *args, **kwargs)
 
         class DiagnosticClient:
-            def __init__(self, client):
-                self.containers = DiagnosticContainers(client.containers)
-                self.images = client.images
+            def __init__(self, client, prefix):
+                self.containers = DiagnosticContainers(client.containers, prefix)
+                self.volumes = DiagnosticVolumes(client.volumes)
+                self.images = DiagnosticImages(client.images)
 
         class DiagnosticBackupBackend(DockerBackupBackend):
             def _pg_dump(self, client, context, source, destination, credential):
-                return super()._pg_dump(DiagnosticClient(client), context, source,
+                return super()._pg_dump(DiagnosticClient(client, "postgres"), context, source,
                                         destination, credential)
+
+            def _restic(self, client, context, source, destination):
+                return super()._restic(DiagnosticClient(client, "restic"), context, source,
+                                       destination)
 
         result = run_backup(plan, project, inventory, inventory.inventory_hash, DiagnosticBackupBackend(),
                             {project: context}, tmp_path)
