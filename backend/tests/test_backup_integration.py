@@ -246,9 +246,10 @@ volumes:
             def _restic(self, client, context, source, destination):
                 return super()._restic(DiagnosticClient(client, "restic"), context, source,
                                        destination)
-
+        print("DOCKER_DIAGNOSTICS:", repr(diagnostics))
         result = run_backup(plan, project, inventory, inventory.inventory_hash, DiagnosticBackupBackend(),
                             {project: context}, tmp_path)
+        print("DOCKER_DIAGNOSTICS:", repr(diagnostics))
         assert result["status"] == "complete", {
                  "errors": result["errors"],
                  "artifacts": result["artifacts"],
