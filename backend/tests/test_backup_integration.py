@@ -211,7 +211,11 @@ volumes:
 
         result = run_backup(plan, project, inventory, inventory.inventory_hash, DiagnosticBackupBackend(),
                             {project: context}, tmp_path)
-        assert result["status"] == "complete", {"errors": result["errors"], "diagnostics": diagnostics}
+        assert result["status"] == "complete", {
+                 "errors": result["errors"],
+                 "artifacts": result["artifacts"],
+                 "diagnostics": diagnostics,
+        }
         assert {item["method"] for item in result["artifacts"]} == {"pg_dump", "restic"}
         assert all(item["integrity_verified"] and item["size_bytes"] > 0 for item in result["artifacts"])
         restored = run_restore(result["run_id"], DockerRestoreBackend(), {project: context},
